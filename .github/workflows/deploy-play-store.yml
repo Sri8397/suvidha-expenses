@@ -1,8 +1,13 @@
 name: Deploy to Play Store (Internal Testing)
 
+# Docs and store images are not part of the app, so changing only those does not publish a new build.
 on:
   push:
     branches: [develop]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'store-assets/**'
   workflow_dispatch: # Also allow manual trigger from GitHub UI or `gh workflow run`
 
 # Cancel any in-progress runs on the same branch

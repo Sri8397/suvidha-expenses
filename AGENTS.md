@@ -47,7 +47,7 @@ Native Android expense tracker and peer-to-peer shared ledger: Kotlin, Jetpack C
 - One encrypted file (`suvidha-backup.suvb`), always swapped in only after a verified write. Scheduled backups reuse a Keystore-protected derived key (`AutoBackupPassphraseStore.loadOrCreateKey`) and skip writing when `BackupFingerprint` matches the last run and the file still exists. Manual backups always write. Do not change the file format without a version bump.
 
 ## Release versioning
-- Increase `versionCode` in `app/build.gradle.kts` by one for every change set you commit and push. If the remote moved, merge first and bump from the merged value.
+- Increase `versionCode` in `app/build.gradle.kts` by one for every change set you commit and push. Skip it when only docs, store images or CI files changed: the app is the same, and the bump would start a full CI build. If the remote moved, merge first and bump from the merged value.
 
 ## Working rules (from past mistakes)
 - Compile and run unit tests before reporting done. Say what was not seen on a device.

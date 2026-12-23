@@ -1,9 +1,20 @@
 name: CI
 
+# Changes that touch only docs, store images or release notes cannot break the build, so they do not run it.
 on:
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'store-assets/**'
+      - 'whatsnew/**'
   push:
     branches: [main, develop]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'store-assets/**'
+      - 'whatsnew/**'
   workflow_dispatch: # Allow manual trigger from GitHub UI
 
 # Cancel superseded runs for the same branch or pull request
