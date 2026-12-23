@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sri8397/SUVIDHA/actions/workflows/ci.yml"><img src="https://github.com/Sri8397/SUVIDHA/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/Sri8397/suvidha-expenses/actions/workflows/ci.yml"><img src="https://github.com/Sri8397/suvidha-expenses/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 </p>
 
 <p align="center">
@@ -66,8 +66,8 @@ Marigold, Emerald Ledger, Slate & Violet and Warm Copper are also in **You → T
 You need Android Studio or the Android command-line tools, JDK 17, and Android SDK 37. The app runs on Android 8.0 (API 26) and newer.
 
 ```bash
-git clone https://github.com/Sri8397/SUVIDHA.git
-cd SUVIDHA
+git clone https://github.com/Sri8397/suvidha-expenses.git
+cd suvidha-expenses
 ./gradlew :app:assembleDebug
 ```
 
