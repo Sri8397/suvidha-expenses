@@ -12,6 +12,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Sri8397/suvidha-expenses/releases/latest/download/suvidha-debug.apk"><img src="https://img.shields.io/badge/Download-Android_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download the Android APK"></a>
+</p>
+
+<p align="center">
+  <a href="#download">Download</a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#design">Design</a> &nbsp;·&nbsp;
   <a href="#build-it">Build it</a> &nbsp;·&nbsp;
@@ -19,6 +24,29 @@
   <a href="#workflow-rules">Rules</a> &nbsp;·&nbsp;
   <a href="#testing">Testing</a>
 </p>
+
+## Screenshots
+
+<table>
+<tr>
+<td><img src="docs/screenshots/home.png" alt="Home: this month's spending, the limit and categories" width="100%"></td>
+<td><img src="docs/screenshots/month.png" alt="A month by category" width="100%"></td>
+<td><img src="docs/screenshots/friends.png" alt="Friends and what each owes" width="100%"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/friend.png" alt="A friend's bills" width="100%"></td>
+<td><img src="docs/screenshots/split.png" alt="Splitting a bill" width="100%"></td>
+<td><img src="docs/screenshots/bill.png" alt="Bill details with each share" width="100%"></td>
+</tr>
+</table>
+
+The people and amounts are made up.
+
+## Download
+
+**Android 8.0 or newer:** download [`suvidha-debug.apk`](https://github.com/Sri8397/suvidha-expenses/releases/latest/download/suvidha-debug.apk) (about 38 MB), open it on your phone, allow installing from your browser if Android asks, and tap **Install**. [All releases](https://github.com/Sri8397/suvidha-expenses/releases)
+
+This is a test (debug) build. It appears as **Suvidha Local**, and a signed release will be a separate app: move your data across with an encrypted backup.
 
 ## Features
 
