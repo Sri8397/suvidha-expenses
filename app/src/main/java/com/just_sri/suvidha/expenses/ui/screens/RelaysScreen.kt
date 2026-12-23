@@ -1,5 +1,6 @@
 package com.just_sri.suvidha.expenses.ui.screens
 
+import androidx.compose.ui.Modifier
 import com.just_sri.suvidha.expenses.ui.components.HelpText
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -7,7 +8,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.just_sri.suvidha.expenses.*
@@ -82,7 +82,7 @@ internal fun RelaysScreen(model: AppViewModel, back: () -> Unit) {
                     latency == null -> "Not reachable"
                     else -> "Reachable · $latency ms"
                 }
-                LedgerRow(url, status, divider = i < model.relays.lastIndex,
+                LedgerRow(url, status, avatar = false, divider = i < model.relays.lastIndex,
                     trailing = { TextButton({ model.removeRelay(url)?.let { model.message = it }; results = results - url }) { Text("Remove", color = Danger, fontSize = 12.sp) } })
             } } }
             item { SecondaryButton(if (testing) "Testing…" else "Test connections", { runTest() }, enabled = !testing) }

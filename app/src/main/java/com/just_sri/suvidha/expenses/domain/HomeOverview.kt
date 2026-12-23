@@ -9,39 +9,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.min
-import kotlin.math.roundToInt
 
-private const val PERCENT_MAX: Int = 100
-private const val WARNING_PERCENT: Int = 80
-private const val EXCEEDED_PERCENT: Int = 100
-private const val RECENT_LIMIT: Int = 5
 private val DATE_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-
-internal data class BalanceOverview(val owedToYou: Double, val youOwe: Double) {
-    val net: Double get() = owedToYou - youOwe
-
-    companion object {
-        fun from(balances: List<Double>): BalanceOverview = BalanceOverview(
-            owedToYou = balances.filter { it > 0.0 }.sum(),
-            youOwe = balances.filter { it < 0.0 }.sumOf { abs(it) }
-        )
-    }
-}
-
-internal enum class SpendingTone { SAFE, WARNING, EXCEEDED }
-
-/** Spent against target for one period. Percent shows real overspending; only the bar fill stops at full. */
-internal data class SpendingProgress(val period: SpendPeriod, val spent: Double, val target: Double) {
-    val percent: Int get() = if (target <= 0.0) 0 else (spent / target * PERCENT_MAX).roundToInt()
-    val fraction: Float get() = min(PERCENT_MAX, percent).toFloat() / PERCENT_MAX
-    val tone: SpendingTone get() = when {
-        percent >= EXCEEDED_PERCENT -> SpendingTone.EXCEEDED
-        percent >= WARNING_PERCENT -> SpendingTone.WARNING
-        else -> SpendingTone.SAFE
-    }
-}
 
 internal fun periodSpan(period: SpendPeriod, today: LocalDate): PeriodSpan = when (period) {
     SpendPeriod.DAILY -> PeriodSpan(today, today)
@@ -53,19 +22,6 @@ internal fun periodSpan(period: SpendPeriod, today: LocalDate): PeriodSpan = whe
 internal fun spentInPeriod(expenses: List<Expense>, period: SpendPeriod, today: LocalDate, zoneId: ZoneId, incomeCategories: Collection<String>): Double {
     val span: PeriodSpan = periodSpan(period, today)
     return expenses.filterNot { isIncomeCategory(it.category, incomeCategories) }.filter { expenseDay(it.date, zoneId) in span }.sumOf { it.amount }
-}
-
-/** How many personal spends fall inside the period, for "logged across N records". */
-internal fun recordsInPeriod(expenses: List<Expense>, period: SpendPeriod, today: LocalDate, zoneId: ZoneId, incomeCategories: Collection<String>): Int {
-    val span: PeriodSpan = periodSpan(period, today)
-    return expenses.filterNot { isIncomeCategory(it.category, incomeCategories) }.count { expenseDay(it.date, zoneId) in span }
-}
-
-/** Total earnings (income categories) minus total spends across all personal expenses. */
-internal fun availableBalance(expenses: List<Expense>, incomeCategories: Collection<String>): Double {
-    val totalEarnings: Double = expenses.filter { isIncomeCategory(it.category, incomeCategories) }.sumOf { it.amount }
-    val totalSpends: Double = expenses.filterNot { isIncomeCategory(it.category, incomeCategories) }.sumOf { it.amount }
-    return totalEarnings - totalSpends
 }
 
 internal enum class TransactionKind(val label: String) { SPEND("Spend"), EARN("Earn"), SPLIT("Split") }
@@ -95,8 +51,6 @@ internal data class RecentTransactionsInput(
 /** Every personal expense and income, direct split and group split, newest first. */
 internal fun allTransactions(input: RecentTransactionsInput): List<RecentTransaction> =
     (personalRows(input) + directRows(input) + groupRows(input)).sortedByDescending { it.occurredAtMillis }
-
-internal fun recentTransactions(input: RecentTransactionsInput): List<RecentTransaction> = allTransactions(input).take(RECENT_LIMIT)
 
 private fun personalRows(input: RecentTransactionsInput): List<RecentTransaction> = input.expenses.map { expense ->
     val isIncome: Boolean = isIncomeCategory(expense.category, input.incomeCategories)

@@ -1,5 +1,32 @@
 package com.just_sri.suvidha.expenses.ui.screens
 
+import androidx.compose.runtime.collectAsState
+import com.just_sri.suvidha.expenses.ui.components.Ui
+import com.just_sri.suvidha.expenses.ui.components.SecondaryButton
+import com.just_sri.suvidha.expenses.ui.components.AccentButton
+import com.just_sri.suvidha.expenses.notification.AppAlert
+import com.just_sri.suvidha.expenses.notification.AlertStore
+import androidx.compose.material.icons.outlined.Notifications
+import com.just_sri.suvidha.expenses.ui.components.InkHeroCard
+import com.just_sri.suvidha.expenses.ui.components.InkHeroColors
+import com.just_sri.suvidha.expenses.ui.components.InkHeroChip
+import com.just_sri.suvidha.expenses.ui.components.ProfileScene
+import com.just_sri.suvidha.expenses.constants.SheetHeight
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.BrightnessMedium
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Schedule
+import com.just_sri.suvidha.expenses.domain.SpendLimitConfig
+import com.just_sri.suvidha.expenses.ui.theme.ThemePreference
 import androidx.compose.ui.graphics.ImageBitmap
 import com.just_sri.suvidha.expenses.ui.components.failureText
 import com.just_sri.suvidha.expenses.ui.components.CountedTextField
@@ -30,13 +57,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.just_sri.suvidha.expenses.*
 import com.just_sri.suvidha.expenses.BuildConfig
-import com.just_sri.suvidha.expenses.R
 import com.just_sri.suvidha.expenses.domain.InviteLink
 import com.just_sri.suvidha.expenses.domain.NameLimits
 import com.just_sri.suvidha.expenses.identity.UsernameService
@@ -63,17 +88,21 @@ import com.just_sri.suvidha.expenses.ui.theme.supportedCurrencies
 import com.just_sri.suvidha.expenses.ui.theme.timezoneIds
 import com.just_sri.suvidha.expenses.ui.theme.timezoneOption
 import kotlinx.coroutines.launch
+import com.just_sri.suvidha.expenses.ui.components.TabHeader
+import androidx.compose.material.icons.outlined.Dns
+import com.just_sri.suvidha.expenses.ui.components.AppSwitch
+
+import com.just_sri.suvidha.expenses.ui.AppData
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
-internal fun ProfileScreen(model: AppViewModel, navigate: (String) -> Unit, back: () -> Unit) {
+internal fun ProfileScreen(data: AppData, model: AppViewModel, navigate: (String) -> Unit, back: () -> Unit) {
     var isEditingProfile: Boolean by rememberSaveable { mutableStateOf(false) }
     var showQr: Boolean by rememberSaveable { mutableStateOf(false) }
-    var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
-    val colors: SuvidhaColors = LocalSuvidhaColors.current
-    val mintBg: Color = colors.mint
-    val greenTint: Color = colors.green
-    val dangerBg: Color = colors.danger.copy(alpha = 0.12f)
-    val dangerTint: Color = colors.danger
+    var isPassOpen: Boolean by rememberSaveable { mutableStateOf(false) }
     val context: Context = LocalContext.current
     val publicId: String? = model.publicId
     val passActions: IdentityPassActions = IdentityPassActions(
@@ -82,70 +111,18 @@ internal fun ProfileScreen(model: AppViewModel, navigate: (String) -> Unit, back
         onShowQr = { showQr = true },
         onCopyId = { copyPublicId(context, it); model.message = "Public ID copied" }
     )
+    val passStats: PassStats = remember(data.friends.size, data.groups.size, data.groups, data.expenses, model.zone) { buildPassStats(data, model) }
     PageColumn {
-        PageHeader("You") {
-            ProfileHeaderActions(onEdit = { isEditingProfile = true }, onShare = { showQr = true }, canShare = publicId != null)
-        }
+        TabHeader("You")
         PageList {
-            item { IdentityPassCard(IdentityPass(model.profileName, model.username, publicId, model.avatarPhoto, model.avatarThemeIndex), passActions) }
-            item { PreferencesSection(model, navigate, onTheme = { navigate("theme") }, onSpendLimit = { navigate("spend-limit") }) }
-            item { SectionHeading("Advanced") }
-            item { Panel {
-                LedgerRow(
-                    title = "Show left groups",
-                    subtitle = if (model.showLeftGroups) "Shown in Groups and Home" else "Hidden from Groups and Home",
-                    leading = { IconTile(painterResource(R.drawable.ic_friends)) },
-                    trailing = {
-                        Switch(
-                            checked = model.showLeftGroups,
-                            onCheckedChange = { model.updateShowLeftGroups(it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = colors.onGreen,
-                                checkedTrackColor = colors.green,
-                                uncheckedThumbColor = colors.cardSurface,
-                                uncheckedTrackColor = colors.borderLight,
-                                uncheckedBorderColor = Color.Transparent,
-                                checkedBorderColor = Color.Transparent
-                            )
-                        )
-                    },
-                    divider = true
-                )
-                LedgerRow(
-                    title = "Relay servers",
-                    subtitle = if (model.relaysCustomized) "Custom · ${model.relays.size} relays" else "Default · ${model.relays.size} relays",
-                    onClick = { navigate("relays") },
-                )
-            } }
-            item { SectionHeading("About") }
-            item {
-                AboutPanel(onVersionClick = { model.message = it })
-            }
-            item { SectionHeading("Data & privacy", "Always local") }
-            item { Panel {
-                LedgerRow(
-                    title = "Encrypted backup",
-                    subtitle = "Export private copy or restore data",
-                    leading = { IconTile(Icons.Outlined.Shield) },
-                    onClick = { navigate("backup") },
-                    divider = true
-                )
-                LedgerRow(
-                    title = "Archive",
-                    subtitle = "View archived conversations and groups",
-                    leading = { IconTile(Icons.Outlined.Archive, mintBg, greenTint) },
-                    onClick = { navigate("archived-groups") },
-                    divider = true
-                )
-                LedgerRow(
-                    title = "Log out",
-                    subtitle = "Clear local session on this device",
-                    titleColor = Danger,
-                    leading = { IconTile(Icons.AutoMirrored.Outlined.Logout, dangerBg, dangerTint) },
-                    onClick = { showLogoutDialog = true }
-                )
-            } }
+            item { ProfileHero(model) { isPassOpen = true } }
+            item { ProfileButtons(onEdit = { isEditingProfile = true }, onYourId = { isPassOpen = true }, canOpenId = publicId != null) }
+            item { MoneySettings(model, navigate) }
+            item { AppSettings(model, navigate) }
         }
+    }
+    if (isPassOpen) AppSheet("Your ID", { isPassOpen = false }, height = SheetHeight.LARGE) {
+        IdentityPassCard(IdentityPass(model.profileName, model.username, publicId, model.avatarPhoto, model.avatarThemeIndex, passStats), passActions)
     }
     if (isEditingProfile) {
         EditProfileSheet(
@@ -161,16 +138,6 @@ internal fun ProfileScreen(model: AppViewModel, navigate: (String) -> Unit, back
             }
         )
     }
-    if (showLogoutDialog) {
-        ConfirmDialog(
-            title = "Log out?",
-            message = "This removes your identity, friends, groups and expenses from this device. Make an encrypted backup first if you want them back.",
-            confirm = "Log out",
-            onDismiss = { showLogoutDialog = false },
-            onConfirm = { showLogoutDialog = false; model.logout { navigate("landing") } },
-            busy = model.busy
-        )
-    }
     if (showQr && publicId != null) {
         PublicIdQrDialog(
             name = model.profileName,
@@ -183,6 +150,126 @@ internal fun ProfileScreen(model: AppViewModel, navigate: (String) -> Unit, back
             }
         )
     }
+}
+
+@Composable
+private fun ProfileButtons(onEdit: () -> Unit, onYourId: () -> Unit, canOpenId: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        AccentButton("Edit profile", onEdit, Modifier.weight(1f), shape = Ui.FieldRadius)
+        SecondaryButton("Your ID", onYourId, Modifier.weight(1f), enabled = canOpenId)
+    }
+}
+
+private fun buildPassStats(data: AppData, model: AppViewModel): PassStats {
+    val earliestMillis: Long? = (data.expenses.map { it.date } + data.groups.map { it.createdAtMillis }).filter { it > 0L }.minOrNull()
+    val joinedDate: LocalDate = earliestMillis?.let { Instant.ofEpochMilli(it).atZone(model.zone).toLocalDate() } ?: LocalDate.now(model.zone)
+    return PassStats(
+        friendsCount = data.friends.size,
+        groupsCount = data.groups.size,
+        joinedMonth = joinedDate.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+        joinedYear = joinedDate.year.toString()
+    )
+}
+
+/** Who you are on this device. Tapping opens the full ID card with its QR code. */
+@Composable
+private fun ProfileHero(model: AppViewModel, onClick: () -> Unit) {
+    InkHeroCard(Modifier.clickable(onClickLabel = "Show your ID card", onClick = onClick)) { hero: InkHeroColors ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FaceTile(model.profileName.ifBlank { "You" }, model.avatarPhoto)
+            Column(Modifier.weight(1f)) {
+                Text(model.profileName, color = hero.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(model.username?.let { "@$it · Local account" } ?: "Local account", color = hero.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        InkHeroChip(model.colorStyle.title, hero)
+        ProfileScene(hero)
+    }
+}
+
+@Composable
+private fun MoneySettings(model: AppViewModel, navigate: (String) -> Unit) {
+    val limit: SpendLimitConfig = model.spendLimit
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeading("Money")
+        Panel {
+            SettingRow("${limit.period.label} limit", Icons.Outlined.AccountBalanceWallet, if (limit.isEnabled) formatAmount(model.currency, limit.amountFor(limit.period)) else "Off") { navigate("spend-limit") }
+            SettingRow("Categories", Icons.Outlined.Category, "${model.categories.size}") { navigate("categories") }
+            SettingRow("Currency", Icons.Outlined.Payments, currencyCodeFor(model.currency), hasDivider = false) { navigate("currency") }
+        }
+    }
+}
+
+@Composable
+private fun AppSettings(model: AppViewModel, navigate: (String) -> Unit) {
+    val isDark: Boolean = LocalSuvidhaColors.current.isDark
+    val toggleDark: (Boolean) -> Unit = { model.updateThemePreference(if (it) ThemePreference.DARK else ThemePreference.LIGHT) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeading("App")
+        Panel {
+            SettingRow("Notifications", Icons.Outlined.Notifications, unreadAlerts()) { navigate("notifications") }
+            SettingRow("Color style", Icons.Outlined.BrightnessMedium, model.colorStyle.title) { navigate("theme") }
+            LedgerRow("Dark mode", leading = { IconTile(Icons.Outlined.DarkMode, categoryTint("Dark mode"), onCategoryTint()) }, onClick = { toggleDark(!isDark) }, divider = true, trailing = { AppSwitch(isDark, toggleDark) })
+            SettingRow("Backup", Icons.Outlined.Shield, "") { navigate("backup") }
+            SettingRow("Advanced", Icons.Outlined.Tune, "", hasDivider = false) { navigate("advanced") }
+        }
+    }
+}
+
+/** Settings most people never need, and the tools. */
+@Composable
+internal fun AdvancedScreen(model: AppViewModel, navigate: (String) -> Unit, back: () -> Unit) {
+    var showLogoutDialog: Boolean by rememberSaveable { mutableStateOf(false) }
+    val colors: SuvidhaColors = LocalSuvidhaColors.current
+    PageColumn {
+        PageHeader("Advanced", back)
+        PageList {
+            item { Panel {
+                SettingSwitchRow("Group invitations", if (model.groupInvitationsEnabled) "Friends can invite you" else "Friends can't invite you", Icons.Outlined.GroupAdd,
+                    model.groupInvitationsEnabled, model::toggleGroupInvitations)
+                SettingSwitchRow("Share profile photo", if (model.isPhotoShared) "Anyone with your @username sees it" else "Only on this device", Icons.Outlined.PhotoCamera,
+                    model.isPhotoShared, model::updatePhotoShared)
+                SettingSwitchRow("Show left groups", if (model.showLeftGroups) "Shown in Friends" else "Hidden from Friends", Icons.Outlined.Groups,
+                    model.showLeftGroups, model::updateShowLeftGroups)
+                SettingRow("Time zone", Icons.Outlined.Schedule, if (model.timezone == "AUTO") "Auto" else timezoneOption(model.timezone).city) { navigate("timezone") }
+                SettingRow("Relay servers", Icons.Outlined.Dns, "${model.relays.size}") { navigate("relays") }
+                SettingRow("Archive", Icons.Outlined.Archive, "", hasDivider = false) { navigate("archived-groups") }
+            } }
+            item { ToolsSection(navigate) }
+            item { SectionHeading("About") }
+            item { AboutPanel(onVersionClick = { model.message = it }) }
+            item { Panel {
+                LedgerRow("Log out", "Clear local session on this device", titleColor = Danger,
+                    leading = { IconTile(Icons.AutoMirrored.Outlined.Logout, colors.danger.copy(alpha = 0.12f), colors.danger) }, onClick = { showLogoutDialog = true })
+            } }
+        }
+    }
+    if (showLogoutDialog) {
+        ConfirmDialog(
+            title = "Log out?",
+            message = "This removes your identity, friends, groups and expenses from this device. Make an encrypted backup first if you want them back.",
+            confirm = "Log out",
+            onDismiss = { showLogoutDialog = false },
+            onConfirm = { showLogoutDialog = false; model.logout { navigate("landing") } },
+            busy = model.busy
+        )
+    }
+}
+
+/** A setting that opens its own page, with its current value on the right. */
+@Composable
+private fun SettingRow(title: String, icon: ImageVector, value: String, hasDivider: Boolean = true, onClick: () -> Unit) {
+    LedgerRow(title, leading = { IconTile(icon, categoryTint(title), onCategoryTint()) }, onClick = onClick, divider = hasDivider, trailing = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = Muted)
+        }
+    })
+}
+
+@Composable
+private fun SettingSwitchRow(title: String, detail: String, icon: ImageVector, isOn: Boolean, onChange: (Boolean) -> Unit) {
+    LedgerRow(title, detail, leading = { IconTile(icon) }, onClick = { onChange(!isOn) }, divider = true, trailing = { AppSwitch(isOn, onChange) })
 }
 
 /** Display name and username in one form; Save changes claims a changed username, then saves the name. */
@@ -288,7 +375,7 @@ internal fun CurrencyScreen(model: AppViewModel, back: () -> Unit) {
             item { HelpText("For personal expenses and new groups.") }
             item { Panel {
                 visible.forEachIndexed { index, (symbol, label) ->
-                    LedgerRow(label, currencyCodeFor(symbol), onClick = { model.updateCurrency(symbol); back() }, trailing = {
+                    LedgerRow(label, currencyCodeFor(symbol), avatar = false, onClick = { model.updateCurrency(symbol); back() }, trailing = {
                         RadioButton(symbol == model.currency, { model.updateCurrency(symbol); back() })
                     }, divider = index < visible.lastIndex)
                 }
@@ -305,10 +392,10 @@ internal fun TimezoneScreen(model: AppViewModel, back: () -> Unit) {
         PageHeader("Time zone", back)
         PageList {
             item { SearchField(search, { search = it }, "Search cities or time zones") }
-            item { Panel { LedgerRow("Automatic", "Use your device time zone", onClick = { model.updateTimezone("AUTO"); back() }, trailing = { RadioButton(model.timezone == "AUTO", { model.updateTimezone("AUTO"); back() }) }) } }
+            item { Panel { LedgerRow("Automatic", "Use your device time zone", avatar = false, onClick = { model.updateTimezone("AUTO"); back() }, trailing = { RadioButton(model.timezone == "AUTO", { model.updateTimezone("AUTO"); back() }) }) } }
             itemsIndexed(visible, key = { _, zone -> zone }) { _, zone ->
                 val option = timezoneOption(zone)
-                Panel { LedgerRow(option.city, "${option.continent} · ${option.offsetString}", onClick = { model.updateTimezone(zone); back() }, trailing = { RadioButton(model.timezone == zone, { model.updateTimezone(zone); back() }) }) }
+                Panel { LedgerRow(option.city, "${option.continent} · ${option.offsetString}", avatar = false, onClick = { model.updateTimezone(zone); back() }, trailing = { RadioButton(model.timezone == zone, { model.updateTimezone(zone); back() }) }) }
             }
             if (visible.isEmpty()) item { EmptyState("No time zones found", "Try another city or region.") }
         }
@@ -362,8 +449,16 @@ private fun CategoryList(categories: List<String>, onEdit: (String) -> Unit, onR
     if (categories.isEmpty()) { HelpText("No categories yet."); return }
     Panel { categories.forEachIndexed { i: Int, category: String ->
         val isFixed: Boolean = category == "Other"
-        LedgerRow(category, if (isFixed) "Default category" else null, divider = i < categories.lastIndex,
+        LedgerRow(category, if (isFixed) "Default category" else null, avatar = false, divider = i < categories.lastIndex,
             onClick = if (!isFixed) {{ onEdit(category) }} else null,
             trailing = if (!isFixed) {{ TextButton({ onRemove(category) }) { Text("Remove", color = Danger, fontSize = 12.sp) } }} else null)
     } }
+}
+
+/** The number of unread alerts, or nothing when there are none. */
+@Composable
+private fun unreadAlerts(): String {
+    val context: Context = LocalContext.current
+    val alerts: List<AppAlert> by remember { AlertStore.alerts(context) }.collectAsState()
+    return alerts.count { !it.isRead }.takeIf { it > 0 }?.toString().orEmpty()
 }

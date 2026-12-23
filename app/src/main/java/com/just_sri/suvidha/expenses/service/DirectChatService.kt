@@ -27,6 +27,7 @@ internal data class DirectChatRuleInput(
     val isPaidBySelf: Boolean = true,
     val messageId: String = "",
     val isApproved: Boolean = false,
+    val shareMinor: Long? = null,
 )
 
 /** Local 1-to-1 chat writes run the rules in direct_chat.yaml; delivery happens later through sync. */
@@ -74,7 +75,8 @@ internal class DirectChatService(
             DirectChatWire.isValidMessage(input.text)
         }
         conditions.registerPredicate("direct_split_valid", "Enter a title and an amount to split.") { input: DirectChatRuleInput ->
-            DirectChatWire.isValidTitle(input.text) && DirectChatWire.isValidAmount(input.amountMinor) && DirectChatWire.isValidCurrency(input.currencyCode)
+            DirectChatWire.isValidTitle(input.text) && DirectChatWire.isValidAmount(input.amountMinor) && DirectChatWire.isValidCurrency(input.currencyCode) &&
+                (input.shareMinor == null || input.shareMinor in 1..input.amountMinor)
         }
         conditions.registerPredicate("direct_settlement_valid", "Enter an amount to report as paid.") { input: DirectChatRuleInput ->
             DirectChatWire.isValidTitle(input.text) && input.amountMinor in 1..MAX_SETTLEMENT_MINOR && DirectChatWire.isValidCurrency(input.currencyCode)
@@ -140,6 +142,6 @@ internal class DirectChatService(
     private fun outgoing(input: DirectChatRuleInput, kind: String): DirectMessageEntity = DirectMessageEntity(
         id = newId(), friendId = input.friendId, isOutgoing = true, kind = kind, text = input.text.trim(),
         amountMinor = input.amountMinor, currencyCode = input.currencyCode, isPaidBySender = input.isPaidBySelf,
-        createdAtMillis = nowMillis(), syncState = DirectSyncState.PENDING,
+        createdAtMillis = nowMillis(), syncState = DirectSyncState.PENDING, shareMinor = input.shareMinor,
     )
 }

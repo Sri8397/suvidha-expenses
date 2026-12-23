@@ -1,15 +1,22 @@
 package com.just_sri.suvidha.expenses.ui.components
 
+import com.just_sri.suvidha.expenses.ui.components.PageHeader
+import com.just_sri.suvidha.expenses.ui.components.PageColumn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CheckboxDefaults
+import com.just_sri.suvidha.expenses.ui.EARN_KIND_ID
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -25,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,7 +59,6 @@ import com.just_sri.suvidha.expenses.ui.MemberRowUiState
 import com.just_sri.suvidha.expenses.ui.SummaryTone
 import com.just_sri.suvidha.expenses.ui.theme.BorderLight
 import com.just_sri.suvidha.expenses.ui.theme.Canvas
-import com.just_sri.suvidha.expenses.ui.theme.CardSurface
 import com.just_sri.suvidha.expenses.ui.theme.Ink
 import com.just_sri.suvidha.expenses.ui.theme.LocalSuvidhaColors
 import com.just_sri.suvidha.expenses.ui.theme.Muted
@@ -76,28 +81,40 @@ internal class AddExpenseActions(
 private val SHEET_PADDING: Dp = 20.dp
 private val SECTION_GAP: Dp = 12.dp
 private val CHIP_GAP: Dp = 8.dp
-private val CLOSE_BUTTON_SIZE: Dp = 44.dp
-private val CLOSE_ICON_SIZE: Dp = 20.dp
+private val CHIP_HEIGHT: Dp = 48.dp
+private val CHIP_ICON_SIZE: Dp = 18.dp
 private val MEMBER_ROW_HEIGHT: Dp = 56.dp
 private val ENTRY_WIDTH: Dp = 104.dp
 private val ENTRY_HEIGHT: Dp = 44.dp
 private val INNER_RADIUS: Dp = 14.dp
-private const val SUMMARY_FILL_ALPHA: Float = 0.10f
-private const val SUMMARY_OUTLINE_ALPHA: Float = 0.35f
+private const val NO_SHARE: String = "—"
 
-/** The 2-second add-expense sheet: hero amount, who paid, how it splits, what it is for, and the net effect before Save. */
+/** A split as its own page: who it is with in the header, the same fields, and Save held at the bottom. */
 @Composable
-internal fun AddExpenseSheet(state: AddExpenseUiState, actions: AddExpenseActions) {
-    AppBottomSheet(actions.onCancel, isDismissible = !state.isBusy, height = SheetHeight.FULL) {
+internal fun SplitPage(state: AddExpenseUiState, actions: AddExpenseActions, face: @Composable () -> Unit) {
+    PageColumn {
+        PageHeader(state.heading, actions.onCancel, leading = face)
         Column(Modifier.fillMaxSize().imePadding()) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = SHEET_PADDING),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = PAGE_MARGIN, vertical = SECTION_GAP),
+                verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
+            ) { AddExpenseFields(state, actions) }
+            SheetFooter(state, actions)
+        }
+    }
+}
+
+/** The add-expense sheet: what it is, the amount, what it was for, how it splits and Save. */
+@Composable
+internal fun AddExpenseSheet(state: AddExpenseUiState, actions: AddExpenseActions) {
+    AppBottomSheet(actions.onCancel, isDismissible = !state.isBusy, height = SheetHeight.LARGE, containerColor = LocalSuvidhaColors.current.cardSurface) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = SHEET_PADDING),
                 verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
             ) {
                 SheetHeading(state.heading, !state.isBusy, actions.onCancel)
-                AmountInput(state.amountText, actions.onAmountChange, state.currencySymbol, state.fractionDigits)
-                AddExpenseChoices(state, actions)
-                InputField(state.note, { actions.onNoteChange(it.take(state.noteMaxLength)) }, "What's this for?")
+                AddExpenseFields(state, actions)
             }
             SheetFooter(state, actions)
         }
@@ -105,66 +122,93 @@ internal fun AddExpenseSheet(state: AddExpenseUiState, actions: AddExpenseAction
 }
 
 @Composable
-private fun AddExpenseChoices(state: AddExpenseUiState, actions: AddExpenseActions) {
-    ChipSection(null, state.kindChips, actions.onKindSelect)
-    CategorySection(state.categoryChips, actions.onCategorySelect)
-    ChipSection("Paid by", state.payerChips, actions.onPayerSelect)
-    ChipSection("Split", state.modeChips, actions.onModeSelect)
+private fun AddExpenseFields(state: AddExpenseUiState, actions: AddExpenseActions) {
+    val isSplit: Boolean = state.kindChips.isEmpty()
+    ChipSection("Type", state.kindChips, actions.onKindSelect) { id: String -> if (id == EARN_KIND_ID) Icons.Outlined.Add else Icons.Outlined.Remove }
+    LabelledField("${if (isSplit) "Total bill" else "Amount"} in ${state.currencySymbol}") {
+        AmountInput(state.amountText, actions.onAmountChange, state.fractionDigits)
+    }
+    LabelledField("What for?") {
+        InputField(state.note, { actions.onNoteChange(it.take(state.noteMaxLength)) }, noteExample(state), fill = Canvas)
+    }
+    ChipSection("Category", state.categoryChips, actions.onCategorySelect, ::categoryIcon)
+    ChipSection("Who paid?", state.payerChips, actions.onPayerSelect)
+    ChipSection("How to split?", state.modeChips, actions.onModeSelect)
     if (state.members.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
-            state.members.forEach { row: MemberRowUiState -> MemberRow(row, state.entryAllowsDecimal, actions) }
+        LabelledField("Split between") {
+            Column { state.members.forEach { row: MemberRowUiState -> MemberRow(row, state.entryAllowsDecimal, actions) } }
+            SummaryNote(state.summaryText, state.summaryTone)
         }
+    }
+}
+
+private fun noteExample(state: AddExpenseUiState): String = when {
+    state.kindChips.isEmpty() -> "Dinner"
+    state.kindChips.any { it.id == EARN_KIND_ID && it.isSelected } -> "Shop sales"
+    else -> "Chai"
+}
+
+@Composable
+private fun LabelledField(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
+        Text(label, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        content()
     }
 }
 
 @Composable
 private fun SheetHeading(title: String, isCloseEnabled: Boolean, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Surface(onClose, Modifier.size(CLOSE_BUTTON_SIZE), enabled = isCloseEnabled, shape = CircleShape, color = CardSurface, border = BorderStroke(1.dp, BorderLight)) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Close, "Close", Modifier.size(CLOSE_ICON_SIZE), tint = Ink)
-            }
-        }
+        Text(title, Modifier.weight(1f), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        IconButton(onClose, enabled = isCloseEnabled) { Icon(Icons.Outlined.Close, "Close", tint = Ink) }
     }
 }
 
 @Composable
-private fun ChipSection(label: String?, chips: List<ChipUiState>, onSelect: (String) -> Unit) {
+private fun ChipSection(label: String, chips: List<ChipUiState>, onSelect: (String) -> Unit, iconFor: ((String) -> ImageVector)? = null) {
     if (chips.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
-        label?.let { Text(it, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+    LabelledField(label) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
-            chips.forEach { chip: ChipUiState -> SharedFilterChip(chip.label, chip.isSelected) { onSelect(chip.id) } }
+            chips.forEach { chip: ChipUiState -> ChoiceChip(chip, iconFor?.invoke(chip.id)) { onSelect(chip.id) } }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** A filled pill: accent when chosen, quiet otherwise. */
 @Composable
-private fun CategorySection(chips: List<ChipUiState>, onSelect: (String) -> Unit) {
-    if (chips.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(CHIP_GAP), verticalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
-        chips.forEach { chip: ChipUiState -> SharedFilterChip(chip.label, chip.isSelected) { onSelect(chip.id) } }
+private fun ChoiceChip(chip: ChipUiState, icon: ImageVector?, onClick: () -> Unit) {
+    val colors: SuvidhaColors = LocalSuvidhaColors.current
+    val onAccent: Color = if (colors.isDark) colors.canvas else colors.palette.neutrals.text
+    val content: Color = if (chip.isSelected) onAccent else Ink
+    Surface(onClick, Modifier.semantics { selected = chip.isSelected }, shape = CircleShape, color = if (chip.isSelected) colors.palette.accent.base else Ui.Neutral) {
+        Row(
+            Modifier.heightIn(min = CHIP_HEIGHT).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
+        ) {
+            if (icon != null) Icon(icon, null, Modifier.size(CHIP_ICON_SIZE), tint = content)
+            Text(chip.label, color = content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 
 @Composable
 private fun MemberRow(row: MemberRowUiState, entryAllowsDecimal: Boolean, actions: AddExpenseActions) {
-    Surface(shape = RoundedCornerShape(INNER_RADIUS), color = CardSurface, border = BorderStroke(1.dp, BorderLight)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = MEMBER_ROW_HEIGHT).padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (row.canToggle) Checkbox(row.isIncluded, { actions.onIncludedChange(row.id, it) })
-            Text(
-                row.name, Modifier.weight(1f), color = if (row.isIncluded) Ink else Muted, fontSize = 15.sp,
-                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            if (row.showsEntry) EntryField(row, entryAllowsDecimal) { actions.onEntryChange(row.id, it) }
-            if (row.shareText.isNotEmpty()) Text(row.shareText, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-        }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MEMBER_ROW_HEIGHT),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Checkbox(
+            row.isIncluded, { actions.onIncludedChange(row.id, it) }, enabled = row.canToggle,
+            colors = CheckboxDefaults.colors(checkedColor = LocalSuvidhaColors.current.palette.accent.base, checkmarkColor = Canvas, disabledCheckedColor = LocalSuvidhaColors.current.palette.accent.base),
+        )
+        Text(
+            row.name, Modifier.weight(1f), color = if (row.isIncluded) Ink else Muted, fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        if (row.showsEntry) EntryField(row, entryAllowsDecimal) { actions.onEntryChange(row.id, it) }
+        Text(row.shareText.ifEmpty { NO_SHARE }, color = if (row.shareText.isEmpty()) Muted else Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
+    HorizontalDivider(color = BorderLight)
 }
 
 @Composable
@@ -193,36 +237,22 @@ private fun EntryField(row: MemberRowUiState, allowsDecimal: Boolean, onChange: 
 
 @Composable
 private fun SheetFooter(state: AddExpenseUiState, actions: AddExpenseActions) {
-    Column(Modifier.fillMaxWidth().background(Canvas)) {
-        HorizontalDivider(color = BorderLight)
-        Column(
-            Modifier.fillMaxWidth().padding(start = SHEET_PADDING, top = SECTION_GAP, end = SHEET_PADDING, bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
-        ) {
-            SummaryPill(state.summaryText, state.summaryTone)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SECTION_GAP)) {
-                SecondaryButton("Cancel", actions.onCancel, Modifier.weight(1f), enabled = !state.isBusy)
-                AccentButton(if (state.isBusy) "Saving…" else "Save", actions.onSave, Modifier.weight(1f), enabled = state.canSave)
-            }
-        }
+    Column(
+        Modifier.fillMaxWidth().padding(start = SHEET_PADDING, top = SECTION_GAP, end = SHEET_PADDING, bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
+    ) {
+        AccentButton(if (state.isBusy) "Saving…" else "Save", actions.onSave, enabled = state.canSave, shape = Ui.FieldRadius)
     }
 }
 
-/** The live net effect, announced politely to screen readers whenever it changes. */
+/** The live net effect under the split rows, announced politely to screen readers whenever it changes. */
 @Composable
-private fun SummaryPill(text: String, tone: SummaryTone) {
+private fun SummaryNote(text: String, tone: SummaryTone) {
     val colors: SuvidhaColors = LocalSuvidhaColors.current
     val content: Color = when (tone) {
         SummaryTone.NEUTRAL -> Muted
         SummaryTone.OWED -> colors.confirm
         SummaryTone.OWE, SummaryTone.ERROR -> colors.danger
     }
-    val fill: Color = if (tone == SummaryTone.NEUTRAL) CardSurface else content.copy(alpha = SUMMARY_FILL_ALPHA)
-    val outline: Color = if (tone == SummaryTone.NEUTRAL) BorderLight else content.copy(alpha = SUMMARY_OUTLINE_ALPHA)
-    Surface(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, shape = CircleShape, color = fill, border = BorderStroke(1.dp, outline)) {
-        Text(
-            text, Modifier.heightIn(min = 36.dp).padding(horizontal = 16.dp, vertical = 8.dp), color = content, fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-    }
+    Text(text, Modifier.padding(top = CHIP_GAP).semantics { liveRegion = LiveRegionMode.Polite }, color = content, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }

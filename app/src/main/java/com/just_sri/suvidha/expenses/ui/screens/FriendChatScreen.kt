@@ -1,8 +1,5 @@
 package com.just_sri.suvidha.expenses.ui.screens
 
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import com.just_sri.suvidha.expenses.ui.directSplitBubbleState
 import com.just_sri.suvidha.expenses.ui.directSettlementBubbleState
 import com.just_sri.suvidha.expenses.ui.directSplitRequestBubbleState
@@ -10,7 +7,6 @@ import com.just_sri.suvidha.expenses.ui.ExpenseBubbleUiState
 import com.just_sri.suvidha.expenses.ui.components.ApprovalButtons
 import com.just_sri.suvidha.expenses.ui.components.HideLink
 import com.just_sri.suvidha.expenses.ui.components.ExpenseBubble
-import com.just_sri.suvidha.expenses.ui.components.Avatar
 import com.just_sri.suvidha.expenses.ui.components.photoFor
 import com.just_sri.suvidha.expenses.ui.components.HelpText
 import com.just_sri.suvidha.expenses.constants.SheetHeight
@@ -36,7 +32,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,16 +41,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -70,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.just_sri.suvidha.expenses.data.DirectMessageEntity
@@ -82,12 +69,8 @@ import com.just_sri.suvidha.expenses.ui.components.ChatBubbleText
 import com.just_sri.suvidha.expenses.ui.components.ConfirmDialog
 import com.just_sri.suvidha.expenses.ui.components.InputField
 import com.just_sri.suvidha.expenses.ui.components.PageColumn
-import com.just_sri.suvidha.expenses.ui.theme.BorderLight
-import com.just_sri.suvidha.expenses.ui.theme.CardSurface
 import com.just_sri.suvidha.expenses.ui.theme.Danger
-import com.just_sri.suvidha.expenses.ui.theme.Green
 import com.just_sri.suvidha.expenses.ui.theme.Ink
-import com.just_sri.suvidha.expenses.ui.theme.LocalSuvidhaColors
 import com.just_sri.suvidha.expenses.ui.theme.Muted
 import com.just_sri.suvidha.expenses.ui.theme.currencyCodeFor
 import com.just_sri.suvidha.expenses.ui.theme.currencySymbol
@@ -96,13 +79,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.abs
+import com.just_sri.suvidha.expenses.ui.components.ChatHeader
+import com.just_sri.suvidha.expenses.ui.components.PAGE_MARGIN
+import com.just_sri.suvidha.expenses.ui.components.BalanceStrip
 
-private val BALANCE_STRIP_HEIGHT = 44.dp
 private const val MAX_MESSAGE_LENGTH: Int = DirectChatWire.MAX_MESSAGE_LENGTH
 
-/** 1-to-1 chat with a saved friend: messages and 50/50 splits, delivered end-to-end encrypted over relays. */
-/** Split cards are a fixed, near-square size so they read as cards, not stretched message bubbles. */
-
+/** 1-to-1 chat with a saved friend: messages and splits, delivered end-to-end encrypted over relays. */
 @Composable
 internal fun FriendChatScreen(friend: Friend, data: AppData, model: AppViewModel, navigate: (String) -> Unit, back: () -> Unit) {
     val currencyCode: String = currencyCodeFor(model.currency)
@@ -110,8 +93,7 @@ internal fun FriendChatScreen(friend: Friend, data: AppData, model: AppViewModel
     var actionsFor: DirectChatEntry? by remember { mutableStateOf(null) }
     val canChat: Boolean = data.friendKey(friend.id) != null
     var messageText: String by rememberSaveable(friend.id) { mutableStateOf("") }
-    var isSplitOpen: Boolean by rememberSaveable(friend.id) { mutableStateOf(false) }
-    var detailsId: String? by rememberSaveable(friend.id) { mutableStateOf(null) }
+    var isSettleOpen: Boolean by rememberSaveable(friend.id) { mutableStateOf(false) }
     val listState: LazyListState = rememberLazyListState()
     LaunchedEffect(entries.size) { if (entries.isNotEmpty()) listState.animateScrollToItem(entries.lastIndex) }
     val hasUnseen: Boolean = data.directMessages.any { it.friendId == friend.id && !it.isOutgoing && !it.isSeen }
@@ -124,16 +106,21 @@ internal fun FriendChatScreen(friend: Friend, data: AppData, model: AppViewModel
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { if (hasUnseen) model.markDirectChatSeen(friend.id) }
     }
     PageColumn {
-        FriendChatHeader(friend, photoFor(data.friendKey(friend.id)), back, { navigate("friend-profile/${friend.id}") }, { navigate("friend/${friend.id}") })
+        ChatHeader(friend.name, "End-to-end encrypted", photoFor(data.friendKey(friend.id)), onBack = back, onOpen = { navigate("friend-profile/${friend.id}") })
         val balance: Double = data.balance(friend.id, currencyCode, currencyCode)
-        FriendBalanceStrip(friend.name, balance, currencyCode) { navigate("friend/${friend.id}") }
-        FriendQuickActions(friend, balance, currencyCode, canChat, model)
+        BalanceStrip(
+            label = if (balance == 0.0) "All settled up" else if (balance > 0) "${friend.name} owes you" else "You owe ${friend.name}",
+            amount = if (balance == 0.0) null else "${currencySymbol(currencyCode)}${money(abs(balance))}",
+            isOwedToYou = balance > 0, action = "Ledger", onClick = { navigate("friend/${friend.id}") },
+            onSettle = if (balance < 0 && canChat) {{ isSettleOpen = true }} else null,
+        )
+        FriendQuickActions(friend, balance, currencyCode, model, isSettleOpen) { isSettleOpen = false }
         if (entries.isEmpty()) EmptyDirectChat(friend.name, canChat, Modifier.weight(1f).fillMaxWidth())
         else DirectMessageList(
             entries, friend.name, model.zone, listState, Modifier.weight(1f).fillMaxWidth(),
             onRetry = { failed: DirectMessageEntity -> model.retryDirectMessage(friend.id, failed.id) },
             onLongPress = { entry: DirectChatEntry -> actionsFor = entry },
-            onOpenSplit = { split: DirectMessageEntity -> detailsId = split.id },
+            onOpenSplit = { split: DirectMessageEntity -> navigate("direct-split-detail/${split.id}") },
             onAnswer = { item: DirectChatEntry, isApproved: Boolean -> model.answerDirect(friend.id, item.original.id, isApproved) },
             onHide = { item: DirectChatEntry -> model.hideEntry(item.original.id) },
         )
@@ -141,14 +128,12 @@ internal fun FriendChatScreen(friend: Friend, data: AppData, model: AppViewModel
             messageText = messageText,
             onMessageChange = { text: String -> if (text.length <= MAX_MESSAGE_LENGTH) messageText = text },
             onSendMessage = { sendMessage(model, friend.id, messageText).also { messageText = "" } },
-            onAddSplit = { isSplitOpen = true },
+            onAddSplit = { navigate("split-friend/${friend.id}") },
             canSplit = canChat && !model.busy,
             canSend = canChat && messageText.isNotBlank() && !model.busy,
         )
     }
     actionsFor?.let { entry: DirectChatEntry -> MessageActionsSheet(entry, friend.id, model) { actionsFor = null } }
-    if (isSplitOpen) AddExpenseHost(data, model, { isSplitOpen = false }, friend = friend)
-    detailsId?.let { id: String -> entries.find { it.original.id == id }?.let { item: DirectChatEntry -> DirectBreakdownHost(item, friend, model) { detailsId = null } } }
 }
 
 private fun sendMessage(model: AppViewModel, friendId: String, text: String) {
@@ -157,73 +142,12 @@ private fun sendMessage(model: AppViewModel, friendId: String, text: String) {
 }
 
 @Composable
-private fun FriendChatHeader(friend: Friend, photo: ImageBitmap?, onBack: () -> Unit, onViewProfile: () -> Unit, onViewLedger: () -> Unit) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            IconButton(onBack, Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.size(24.dp), tint = Ink)
-            }
-            Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onViewProfile), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Avatar(friend.name, modifier = Modifier.size(CHAT_HEADER_AVATAR_SIZE), photo = photo)
-                Column(Modifier.weight(1f)) {
-                    Text(friend.name, color = Ink, fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Outlined.Lock, null, Modifier.size(12.dp), tint = Muted)
-                        Text("End-to-end encrypted", color = Muted, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            Surface(onClick = onViewLedger, shape = CircleShape, color = CardSurface, border = BorderStroke(1.dp, BorderLight)) {
-                Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    Text("Ledger", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                }
-            }
-        }
-        HorizontalDivider(color = BorderLight)
-    }
-}
-
-/** Positive [balance] means the friend owes you. Tapping opens the shared ledger. */
-@Composable
-internal fun FriendBalanceStrip(friendName: String, balance: Double, currencyCode: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().height(BALANCE_STRIP_HEIGHT), color = CardSurface) {
-        Column {
-            HorizontalDivider(color = BorderLight)
-            Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                FriendBalanceLabel(friendName, balance, currencyCode, Modifier.weight(1f, fill = false))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("View ledger", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = Muted)
-                }
-            }
-            HorizontalDivider(color = BorderLight)
-        }
-    }
-}
-
-@Composable
-private fun FriendBalanceLabel(friendName: String, balance: Double, currencyCode: String, modifier: Modifier) {
-    if (balance == 0.0) {
-        Text("All settled up", modifier, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        return
-    }
-    val isOwedToYou: Boolean = balance > 0
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(if (isOwedToYou) "$friendName owes you " else "You owe ", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${currencySymbol(currencyCode)}${money(abs(balance))}", color = if (isOwedToYou) LocalSuvidhaColors.current.confirm else Danger, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-@Composable
 private fun EmptyDirectChat(friendName: String, canChat: Boolean, modifier: Modifier) {
     Box(modifier.padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Chat with $friendName", color = Green, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Chat with $friendName", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             HelpText(
-                if (canChat) "Send a message, or tap + to split 50/50." else "Add $friendName's public ID to chat and split.",
+                if (canChat) "Send a message, or tap + to split." else "Add $friendName's public ID to chat and split.",
                 textAlign = TextAlign.Center,
             )
         }
@@ -245,7 +169,7 @@ private fun DirectMessageList(
 ) {
     LazyColumn(
         state = listState, modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 8.dp, bottom = 12.dp),
     ) {
         itemsIndexed(entries, key = { _, item -> item.original.id }) { index: Int, item: DirectChatEntry ->
             // The bubble shows the original's time and position with the newest text; ticks follow the latest change.

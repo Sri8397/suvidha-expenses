@@ -40,6 +40,8 @@ internal data class ExpenseBubbleUiState(
     /** A pill that replaces the share line, such as a settlement waiting for approval. */
     val statusText: String? = null,
     val statusTone: SummaryTone = SummaryTone.NEUTRAL,
+    /** An approved settlement: money that moved, drawn as a small pill and not as a bill. */
+    val isPayment: Boolean = false,
 ) {
     /** "Paid by You • 9:21 am": the footer line that must stay on one row. */
     val footerText: String get() = payerText + FOOTER_SEPARATOR + timeText
@@ -59,6 +61,7 @@ internal fun directSplitBubbleState(entry: DirectMessageEntity, friendName: Stri
         isCancelled = isCancelled,
         isSentByMe = entry.isOutgoing,
         isDetailsEnabled = !isCancelled,
+        isPayment = settlement != null && !isCancelled,
     )
 }
 
@@ -108,7 +111,7 @@ private fun settlementPayerText(isPaidBySelf: Boolean, friendName: String): Stri
 /** Where a group split stands for the person reading it. Nothing counts toward a balance until its debtor approves. */
 internal enum class SplitApproval { NONE, NEEDS_ANSWER, WAITING, DECLINED }
 
-private fun expenseDebts(record: SharedLedgerEventRecord): List<SharedDebtUnit> =
+internal fun expenseDebts(record: SharedLedgerEventRecord): List<SharedDebtUnit> =
     (runCatching { SharedLedgerCodec.toDomainEvent(record) }.getOrNull()?.action as? SharedLedgerAction.ExpenseAdded)?.debts.orEmpty()
 
 internal fun groupSplitApproval(record: SharedLedgerEventRecord, projection: SharedLedgerProjection, ownId: String?): SplitApproval {

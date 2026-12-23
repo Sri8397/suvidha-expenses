@@ -60,9 +60,8 @@ class UiRewriteTest {
         assertEquals("Lunch", expense.description)
         assertEquals("Food", expense.category)
         assertEquals(125.0, expense.amount, 0.001)
-        compose.onAllNodesWithText("Spending").onLast().performClick()
         compose.onNodeWithText("Lunch").performScrollTo().assertIsDisplayed()
-        snapshot("expenses")
+        snapshot("home-with-expense")
     }
 
     @Test fun publicIdFriendValidationAndAtomicSaveNeedNoContactAccess() {

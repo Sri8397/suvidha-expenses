@@ -3,7 +3,6 @@ package com.just_sri.suvidha.expenses.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -17,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,12 +35,13 @@ import com.just_sri.suvidha.expenses.ui.components.PageList
 import com.just_sri.suvidha.expenses.ui.components.Panel
 import com.just_sri.suvidha.expenses.ui.components.SectionHeading
 import com.just_sri.suvidha.expenses.ui.components.SharedFilterChip
-import com.just_sri.suvidha.expenses.ui.theme.Green
 import com.just_sri.suvidha.expenses.ui.theme.Ink
 import com.just_sri.suvidha.expenses.ui.theme.LocalZoneId
 import com.just_sri.suvidha.expenses.ui.theme.currencyCodeFor
 import com.just_sri.suvidha.expenses.ui.theme.currencySymbol
 import kotlin.math.abs
+import com.just_sri.suvidha.expenses.ui.theme.LocalSuvidhaColors
+import androidx.compose.foundation.layout.Column
 
 private const val ALL_FILTER: String = "All"
 
@@ -116,8 +115,8 @@ private fun TransactionAmount(transaction: RecentTransaction) {
     val prefix: String = if (transaction.isIncoming) "+" else ""
     Text(
         text = prefix + formatAmount(currencySymbol(transaction.currencyCode), abs(transaction.amount)),
-        color = if (transaction.isIncoming) Green else Ink,
-        fontSize = 13.sp,
+        color = if (transaction.isIncoming) LocalSuvidhaColors.current.confirm else Ink,
+        fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1
     )
@@ -125,10 +124,12 @@ private fun TransactionAmount(transaction: RecentTransaction) {
 
 /** Small everyday tools shown on Home; each opens its own page. */
 @Composable
-internal fun MiscellaneousSection(navigate: (String) -> Unit) {
-    SectionHeading("Miscellaneous")
-    Panel(Modifier.padding(top = 10.dp)) {
-        LedgerRow(title = "EMI calculator", subtitle = "Monthly payment for a loan", leading = { IconTile(Icons.Outlined.Calculate) }, onClick = { navigate("emi-calculator") }, divider = true)
-        LedgerRow(title = "Recent transactions", subtitle = "Spends, earnings and splits", leading = { IconTile(Icons.AutoMirrored.Outlined.ReceiptLong) }, onClick = { navigate("transactions") })
+internal fun ToolsSection(navigate: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeading("Tools")
+        Panel {
+            LedgerRow(title = "EMI calculator", subtitle = "Monthly payment for a loan", leading = { IconTile(Icons.Outlined.Calculate) }, onClick = { navigate("emi-calculator") }, divider = true)
+            LedgerRow(title = "Recent transactions", subtitle = "Spends, earnings and splits", leading = { IconTile(Icons.AutoMirrored.Outlined.ReceiptLong) }, onClick = { navigate("transactions") })
+        }
     }
 }

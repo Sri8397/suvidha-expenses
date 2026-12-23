@@ -59,7 +59,7 @@ internal fun FriendProfileScreen(friend: Friend?, candidate: InviteLink.Invite?,
                                 onClick = { draftName = savedFriend.name; editOpen = true }, divider = true)
                             LedgerRow("Direct chat", "Message and split expenses 1-to-1", icon = Icons.Outlined.Email,
                                 onClick = { navigate("friend-chat/${savedFriend.id}") }, divider = true)
-                            LedgerRow("View ledger & balances","See transactions and split history", icon = Icons.Outlined.DateRange,
+                            LedgerRow("Ledger and balances", "See transactions and split history", icon = Icons.Outlined.DateRange,
                                 onClick = { navigate("friend/${savedFriend.id}") }, divider = true)
                             LedgerRow("Remove friend", "Group history stays available", icon = Icons.Outlined.Delete,
                                 onClick = { removeOpen = true }, titleColor = Danger)

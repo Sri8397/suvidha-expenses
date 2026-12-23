@@ -16,21 +16,22 @@ class ExpenseBreakdownUiStateTest {
         DirectMessageEntity("id", "aman", isOutgoing, DirectMessageKind.SPLIT, title, amountMinor, "INR", isPaidBySender, 0L, "sent")
 
     @Test
-    fun youPaidShowsEachHalfAndTheTotal() {
+    fun youPaidShowsEachHalfAndWhoOwes() {
         val actualState: ExpenseBreakdownUiState = directBreakdownState(split("Dinner at Toit", 61_700L), "Aman", false, true, zone)
         assertEquals("Dinner at Toit", actualState.title)
         assertEquals("₹617", actualState.amountText)
-        assertEquals(listOf("You · paid ₹617", "Aman", "Total"), actualState.rows.map { row -> if (row.note == null) row.label else "${row.label} · ${row.note}" })
-        assertEquals(listOf("₹308.50", "₹308.50", "₹617"), actualState.rows.map { it.amountText })
+        assertEquals(listOf("You · Paid ₹617", "Aman · Owes you"), actualState.rows.map { row -> "${row.label} · ${row.note}" })
+        assertEquals(listOf("₹308.50", "₹308.50"), actualState.rows.map { it.amountText })
         assertEquals("You", actualState.facts.first { it.label == "Paid by" }.value)
-        assertEquals("50/50", actualState.facts.first { it.label == "Split" }.value)
+        assertEquals("₹617", actualState.facts.first { it.label == "Total bill" }.value)
+        assertEquals("food", actualState.facts.first { it.label == "Category" }.value.lowercase())
         assertTrue(actualState.canCancel)
     }
 
     @Test
     fun theOddPaisaStaysWithThePayer() {
         val actualState: ExpenseBreakdownUiState = directBreakdownState(split("Tea", 10_001L), "Aman", false, true, zone)
-        assertEquals(listOf("₹50.01", "₹50", "₹100.01"), actualState.rows.map { it.amountText })
+        assertEquals(listOf("₹50.01", "₹50"), actualState.rows.map { it.amountText })
     }
 
     @Test
@@ -52,7 +53,7 @@ class ExpenseBreakdownUiStateTest {
         assertEquals("UPI settlement", actualState.title)
         assertEquals("₹50", actualState.amountText)
         assertTrue(actualState.rows.isEmpty())
-        assertEquals("Settlement", actualState.facts.first { it.label == "Split" }.value)
+        assertEquals("Settlement", actualState.contextLabel)
         assertNull(actualState.rows.firstOrNull())
     }
 }

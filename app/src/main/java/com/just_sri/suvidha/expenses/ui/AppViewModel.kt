@@ -79,6 +79,8 @@ import kotlinx.coroutines.withContext
 private const val DEFAULT_CURRENCY_SYMBOL: String = "₹"
 private const val DEFAULT_TIMEZONE_ID: String = "AUTO"
 
+private const val SAVED_ON_PHONE: String = "Saved on your phone"
+
 internal class AppViewModel(app: Application, val database: ExpenseDatabase) : AndroidViewModel(app) {
     val repository = ExpenseRepository(database)
     val groups = SharedGroupRepository(database)
@@ -197,7 +199,28 @@ internal class AppViewModel(app: Application, val database: ExpenseDatabase) : A
         themePreference = value
         prefs.edit().putString("theme_preference", value.name).apply()
     }
+    /** "Saved", unless the alert banner is already going to say what was saved. */
+    val savedMessage: String? get() = "Saved".takeUnless {
+        com.just_sri.suvidha.expenses.notification.AlertStore.isEnabled(getApplication(), com.just_sri.suvidha.expenses.notification.AlertChannel.TRANSACTIONS)
+    }
+    /** Lists something you just did under Notifications and shows the banner for it. */
+    fun noteAlert(title: String, detail: String, destination: String, mark: com.just_sri.suvidha.expenses.notification.AlertMark = com.just_sri.suvidha.expenses.notification.AlertMark.SPLIT, category: String = "") {
+        val context: Application = getApplication()
+        val channel = com.just_sri.suvidha.expenses.notification.AlertChannel.TRANSACTIONS
+        if (com.just_sri.suvidha.expenses.notification.AlertStore.isEnabled(context, channel))
+            com.just_sri.suvidha.expenses.notification.AlertStore.record(context, channel, title, detail, destination, mark, category)
+    }
     fun updateSpendLimit(value: SpendLimitConfig) { spendLimit = value; spendLimitStore.save(value) }
+    /** What is left of the chosen period's limit, for the banner that follows a new expense. */
+    suspend fun limitSummary(): String {
+        val limit: Double = spendLimit.amountFor(spendLimit.period)
+        if (!spendLimit.isEnabled || limit <= 0.0) return SAVED_ON_PHONE
+        val expenses: List<Expense> = convertExpenses(database.expenses().getAll(), currencyCodeFor(currency), exchangeRates)
+        val left: Double = limit - com.just_sri.suvidha.expenses.domain.spentInPeriod(expenses, spendLimit.period, java.time.LocalDate.now(zone), zone, incomeCategories)
+        val symbol: String = currencySymbol(currency)
+        return if (left >= 0.0) "$symbol${com.just_sri.suvidha.expenses.ui.theme.money(left)} left of $symbol${com.just_sri.suvidha.expenses.ui.theme.money(limit)}"
+        else "$symbol${com.just_sri.suvidha.expenses.ui.theme.money(-left)} over limit"
+    }
     /** Notifies once per period when spending first reaches the warning threshold, and once more when it passes the limit. */
     suspend fun checkSpendAlerts() {
         val code: String = currencyCodeFor(currency)
@@ -211,13 +234,16 @@ internal class AppViewModel(app: Application, val database: ExpenseDatabase) : A
         val key: String = "spend_alert_${period.name}_${com.just_sri.suvidha.expenses.domain.periodSpan(period, today).start}"
         if (level.ordinal <= prefs.getInt(key, 0)) return
         prefs.edit().putInt(key, level.ordinal).apply()
-        val amounts: String = "${currencySymbol(currency)}${com.just_sri.suvidha.expenses.ui.theme.money(spent)} of ${currencySymbol(currency)}${com.just_sri.suvidha.expenses.ui.theme.money(limit)}"
-        val title: String = if (level == com.just_sri.suvidha.expenses.domain.SpendAlertLevel.EXCEEDED) "${period.label} limit passed" else "${period.label} limit almost reached"
-        com.just_sri.suvidha.expenses.notification.NotificationService.showTransactionNotification(getApplication(), title, "You have spent $amounts.")
+        val symbol: String = currencySymbol(currency)
+        val percent: Int = (spent / limit * 100).toInt()
+        val isPassed: Boolean = level == com.just_sri.suvidha.expenses.domain.SpendAlertLevel.EXCEEDED
+        val title: String = if (isPassed) "${period.label} limit passed" else "$percent% of ${period.label.lowercase()} limit used"
+        val amounts: String = "Spent $symbol${com.just_sri.suvidha.expenses.ui.theme.money(spent)}"
+        val whole: String = "$symbol${com.just_sri.suvidha.expenses.ui.theme.money(limit)}"
+        val detail: String = if (isPassed) "$amounts of $whole ($percent%)" else "$amounts · $symbol${com.just_sri.suvidha.expenses.ui.theme.money(limit - spent)} left of $whole"
+        com.just_sri.suvidha.expenses.notification.NotificationService.showTransactionNotification(getApplication(), title, detail, destination = "expenses", mark = com.just_sri.suvidha.expenses.notification.AlertMark.LIMIT)
     }
     fun updateShowLeftGroups(value: Boolean) { showLeftGroups = value; prefs.edit().putBoolean("show_left_groups", value).apply() }
-    var hideAmounts: Boolean by mutableStateOf(prefs.getBoolean("hide_amounts", false)); private set
-    fun updateHideAmounts(value: Boolean) { hideAmounts = value; prefs.edit().putBoolean("hide_amounts", value).apply() }
     /** Entries hidden on this phone only. The hiding counts only while an entry waits for an answer or is declined, so it can never hide money. */
     var hiddenEntryIds: Set<String> by mutableStateOf(prefs.getStringSet("hidden_entry_ids", emptySet()).orEmpty().toSet()); private set
     fun hideEntry(id: String) { hiddenEntryIds = hiddenEntryIds + id; prefs.edit().putStringSet("hidden_entry_ids", hiddenEntryIds).apply(); message = "Hidden on this phone" }
@@ -360,10 +386,10 @@ internal class AppViewModel(app: Application, val database: ExpenseDatabase) : A
     fun retryDirectMessage(friendId: String, messageId: String) = performDirectChat("retry_direct_message", DirectChatRuleInput(friendId = friendId, messageId = messageId))
 
     /** Returns false when the amount cannot be read in the current currency. */
-    fun addDirectSplit(friendId: String, title: String, amountInput: String, isPaidBySelf: Boolean): Boolean {
+    fun addDirectSplit(friendId: String, title: String, amountInput: String, isPaidBySelf: Boolean, shareMinor: Long? = null, onSent: () -> Unit = {}): Boolean {
         val code: String = currencyCodeFor(currency)
         val amountMinor: Long = SharedSplitMoney.parseMinor(amountInput, code) ?: return false
-        performDirectChat("add_direct_split", DirectChatRuleInput(friendId, title, amountMinor, code, isPaidBySelf))
+        performDirectChat("add_direct_split", DirectChatRuleInput(friendId, title, amountMinor, code, isPaidBySelf, shareMinor = shareMinor), onSent)
         return true
     }
 
@@ -379,9 +405,10 @@ internal class AppViewModel(app: Application, val database: ExpenseDatabase) : A
     fun answerDirect(friendId: String, messageId: String, isApproved: Boolean) =
         performDirectChat("answer_direct_settlement", DirectChatRuleInput(friendId = friendId, messageId = messageId, isApproved = isApproved))
 
-    private fun performDirectChat(ruleId: String, input: DirectChatRuleInput) = viewModelScope.launch {
+    private fun performDirectChat(ruleId: String, input: DirectChatRuleInput, onSent: () -> Unit = {}) = viewModelScope.launch {
         try {
             directChatService.executeRule(ruleId, input).requireSuccess()
+            onSent()
             backgroundSync()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -534,6 +561,7 @@ internal class AppViewModel(app: Application, val database: ExpenseDatabase) : A
         clearAppSettings()
         prefs.edit().remove("profile_name").apply()
         avatarStore.clear()
+        com.just_sri.suvidha.expenses.notification.AlertStore.clear(getApplication())
         profilePhotos.forget()
         peerPhotos = emptyMap()
         avatarPhoto = null
@@ -638,7 +666,7 @@ internal data class AppData(
     fun balance(friendId: String, currencyCode: String, personalCurrencyCode: String): Double =
         groupTransactions[friendId].orEmpty().filter { !it.isSettled && it.currencyCode == currencyCode }.sumOf { it.remainingAmount } +
             directBalance(friendId, currencyCode)
-    /** Positive when the friend owes you; each 1-to-1 split moves half of its total. */
+    /** Positive when the friend owes you; each 1-to-1 split moves what the person who did not pay owes. */
     fun directBalance(friendId: String, currencyCode: String): Double = activeDirectMessages
         .filter { it.friendId == friendId && it.isSplit && it.currencyCode == currencyCode }
         .sumOf { split -> SharedSplitMoney.format(split.nonPayerShareMinor, currencyCode).toDouble() * if (split.isPaidBySelf) 1 else -1 }

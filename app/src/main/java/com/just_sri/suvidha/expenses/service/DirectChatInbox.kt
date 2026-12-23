@@ -82,7 +82,7 @@ internal class DirectChatInbox(
         return when (payload) {
             is DirectChatPayload.Split -> base.copy(
                 kind = if (payload.needsApproval) DirectMessageKind.SPLIT_REQUEST else DirectMessageKind.SPLIT, text = payload.title, amountMinor = payload.amountMinor,
-                currencyCode = payload.currencyCode, isPaidBySender = payload.isPaidBySender,
+                currencyCode = payload.currencyCode, isPaidBySender = payload.isPaidBySender, shareMinor = payload.shareMinor,
             )
             is DirectChatPayload.Settlement -> base.copy(
                 kind = DirectMessageKind.SETTLEMENT, text = payload.title, amountMinor = payload.amountMinor, currencyCode = payload.currencyCode,

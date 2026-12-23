@@ -127,8 +127,8 @@ internal class DirectChatTransport(
     }
 
     private fun payloadOf(message: DirectMessageEntity): DirectChatPayload = when (message.kind) {
-        DirectMessageKind.SPLIT -> DirectChatPayload.Split(message.text, message.amountMinor, message.currencyCode, message.isPaidBySender)
-        DirectMessageKind.SPLIT_REQUEST -> DirectChatPayload.Split(message.text, message.amountMinor, message.currencyCode, message.isPaidBySender, needsApproval = true)
+        DirectMessageKind.SPLIT -> DirectChatPayload.Split(message.text, message.amountMinor, message.currencyCode, message.isPaidBySender, shareMinor = message.shareMinor)
+        DirectMessageKind.SPLIT_REQUEST -> DirectChatPayload.Split(message.text, message.amountMinor, message.currencyCode, message.isPaidBySender, needsApproval = true, shareMinor = message.shareMinor)
         DirectMessageKind.SETTLEMENT -> DirectChatPayload.Settlement(message.text, message.amountMinor, message.currencyCode)
         else -> DirectChatPayload.Message(message.text)
     }

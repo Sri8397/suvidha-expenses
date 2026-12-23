@@ -99,13 +99,14 @@ class NotificationService private constructor() {
                 context = context,
                 title = title,
                 message = message,
-                destination = if (isGroup) "groups" else "friends"
+                destination = if (isGroup) "groups" else "friends",
+                mark = AlertMark.SETTLED
             )
         }
 
         /** Tells the person owed that a payment needs their answer, or tells the payer how it was answered. */
         fun notifyPaymentReview(context: Context, title: String, message: String, isGroup: Boolean): Boolean =
-            showTransactionNotification(context = context, title = title, message = message, destination = if (isGroup) "groups" else "friends")
+            showTransactionNotification(context = context, title = title, message = message, destination = if (isGroup) "groups" else "friends", mark = AlertMark.SETTLED)
 
         /** One notification per group, replaced by the latest message so a busy chat does not flood the shade. */
         fun notifyGroupChatMessage(
@@ -139,15 +140,21 @@ class NotificationService private constructor() {
         /** Stable per group and kept clear of the incrementing transaction ids. */
         fun chatNotificationId(groupId: String): Int = 1_000_000 + (groupId.hashCode() and 0x3FFFFFFF)
 
-        fun showTransactionNotification(
+        internal fun showTransactionNotification(
             context: Context,
             title: String,
             message: String,
             destination: String = "home",
             notificationId: Int = nextNotificationId(),
             channelId: String = TRANSACTION_CHANNEL_ID,
+            mark: AlertMark = AlertMark.SPLIT,
         ): Boolean {
             ensureChannels(context)
+
+            val channel: AlertChannel = if (channelId == MESSAGE_CHANNEL_ID) AlertChannel.MESSAGES else AlertChannel.TRANSACTIONS
+            if (!AlertStore.isEnabled(context, channel)) return false
+            AlertStore.record(context, channel, title, message, destination, if (channel == AlertChannel.MESSAGES) AlertMark.MESSAGE else mark)
+            if (AlertStore.isAppVisible) return true
 
             if (!hasNotificationPermission(context)) {
                 return false

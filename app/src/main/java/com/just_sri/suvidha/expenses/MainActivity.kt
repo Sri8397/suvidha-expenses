@@ -1,5 +1,6 @@
 package com.just_sri.suvidha.expenses
 
+import com.just_sri.suvidha.expenses.notification.AlertStore
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -50,6 +51,16 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent); setIntent(intent); destination = routeFor(intent)
         InviteLink.parse(intent.dataString)?.let { invite = it }
     }
+    override fun onStart() {
+        super.onStart()
+        AlertStore.isAppVisible = true
+    }
+
+    override fun onStop() {
+        AlertStore.isAppVisible = false
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         destination = routeFor(intent)
@@ -132,10 +143,10 @@ class MainActivity : ComponentActivity() {
         val target: String? = intent?.getStringExtra("navigate_to")
         if (target?.startsWith("friend-chat/") == true) return target
         return when (target) {
-            "shared_groups", "groups" -> "chats/groups"
+            "shared_groups", "groups" -> "chats"
             "backup" -> "backup"
-            "expenses" -> "expenses"
-            "friends" -> "chats/friends"
+            "expenses" -> "month"
+            "friends" -> "chats"
             else -> "home"
         }
     }

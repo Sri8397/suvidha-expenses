@@ -7,12 +7,9 @@ import androidx.activity.compose.BackHandler
 import com.just_sri.suvidha.expenses.ui.components.HelpText
 import com.just_sri.suvidha.expenses.ui.components.AppSheet
 import com.just_sri.suvidha.expenses.ui.components.SheetButtons
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
@@ -26,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.just_sri.suvidha.expenses.*
 import com.just_sri.suvidha.expenses.data.SharedGroupEntity
 import com.just_sri.suvidha.expenses.data.SharedGroupMemberEntity
@@ -43,10 +39,7 @@ import com.just_sri.suvidha.expenses.ui.components.Panel
 import com.just_sri.suvidha.expenses.ui.components.PrimaryButton
 import com.just_sri.suvidha.expenses.ui.components.SectionHeading
 import com.just_sri.suvidha.expenses.ui.theme.Danger
-import com.just_sri.suvidha.expenses.ui.theme.Muted
 
-private const val DELETE_SURFACE_ALPHA: Float = 0.08f
-private const val DELETE_BORDER_ALPHA: Float = 0.35f
 
 private val MEMBER_PHOTO_SIZE: androidx.compose.ui.unit.Dp = 40.dp
 
@@ -72,11 +65,7 @@ internal fun MembersScreen(group: SharedGroupEntity, data: AppData, model: AppVi
     PageColumn {
         PageHeader("Group settings", back)
         PageList {
-            item {
-                Text(group.name, color = Muted, fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
-            }
-            item { SectionHeading("Group", null) }
+            item { SectionHeading(group.name) }
             item { Panel {
                 if (owner) LedgerRow("Rename group", "Change the name everyone sees", icon = Icons.Outlined.Edit,
                     onClick = { newGroupName = group.name; groupAction = GroupAction.Rename }, divider = true)
@@ -93,24 +82,12 @@ internal fun MembersScreen(group: SharedGroupEntity, data: AppData, model: AppVi
                     leading = photoFor(member.memberId)?.let { photo -> { PhotoAvatar(photo, MEMBER_PHOTO_SIZE) } },
                     onClick = if (member.memberId != data.ownId) {{ linking = member; newName = data.label(member.memberId).takeUnless { it.contains('…') }.orEmpty() }} else null,
                     trailing = if (owner && member.memberId != data.ownId) {{
-                        IconButton(
-                            onClick = { remove = member },
-                            enabled = !model.busy,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .background(color = Danger.copy(alpha = DELETE_SURFACE_ALPHA), shape = CircleShape)
-                                .border(1.dp, Danger.copy(alpha = DELETE_BORDER_ALPHA), CircleShape)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = "Remove ${data.label(member.memberId)}",
-                                tint = Danger,
-                                modifier = Modifier.size(16.dp)
-                            )
+                        IconButton({ remove = member }, Modifier.size(48.dp), enabled = !model.busy) {
+                            Icon(Icons.Outlined.Close, "Remove ${data.label(member.memberId)}", Modifier.size(20.dp), tint = Danger)
                         }
                     }} else null)
             } }
-            if (owner) item { PrimaryButton("+ Add members", { adding = true }, enabled = !model.busy) }
+            if (owner) item { PrimaryButton("Add members", { adding = true }, enabled = !model.busy) }
         }
     }
     if (groupAction == GroupAction.Rename) ConfirmDialog("Rename group", "All members will see the new name.", "Save", { groupAction = null }, {

@@ -6,8 +6,6 @@ import com.just_sri.suvidha.expenses.domain.SharedSplitMoney
 import com.just_sri.suvidha.expenses.domain.projectSharedLedger
 import java.math.BigDecimal
 import java.util.UUID
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 
 data class FriendGroupTransaction(
     val debtUnitId: String,
@@ -87,18 +85,6 @@ internal fun computeFriendGroupTransactions(
 /** Owns ledger writes so the UI cannot leave a split and its settlement record half-saved. */
 internal class ExpenseRepository(private val database: ExpenseDatabase) {
     private val expenseDao = database.expenses()
-    private val friendDao = database.friends()
-    private val splitDao = database.splitTransactions()
-
-    fun observeFriendGroupTransactions(actorMemberId: String? = null): Flow<Map<String, List<FriendGroupTransaction>>> =
-        combine(
-            database.sharedGroups().observeAll(),
-            database.sharedGroupMembers().observeAll(),
-            database.sharedLedgerEvents().observeAll(),
-            database.sharedMemberFriendLinks().observeAll(),
-        ) { groups, members, events, links ->
-            computeFriendGroupTransactions(groups, members, events, links, actorMemberId)
-        }
 
     suspend fun addExpense(draft: ExpenseDraft) {
         expenseDao.insert(

@@ -7,16 +7,12 @@ import com.just_sri.suvidha.expenses.ui.components.InkHeroCard
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.just_sri.suvidha.expenses.*
 import com.just_sri.suvidha.expenses.data.SharedGroupEntity
@@ -33,8 +29,8 @@ import com.just_sri.suvidha.expenses.ui.minorMoney
 import com.just_sri.suvidha.expenses.ui.theme.Danger
 import com.just_sri.suvidha.expenses.ui.theme.Ink
 import com.just_sri.suvidha.expenses.ui.theme.LocalSuvidhaColors
-import com.just_sri.suvidha.expenses.ui.theme.Muted
 import kotlin.math.abs
+import com.just_sri.suvidha.expenses.ui.components.SectionHeading
 
 @Composable
 internal fun MemberDetailScreen(
@@ -53,21 +49,12 @@ internal fun MemberDetailScreen(
         PageList {
             item {
                 InkHeroCard { hero: InkHeroColors ->
-                    InkHeroTag(if (!member.isActive) "FORMER MEMBER" else if (member.role == "owner") "GROUP ADMIN" else "MEMBER")
+                    InkHeroTag(if (!member.isActive) "Former member" else if (member.role == "owner") "Group admin" else "Member")
                     Text(if (balance > 0) "Is owed in this group" else if (balance < 0) "Owes in this group" else "All settled", color = hero.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     InkHeroAmount("${if (balance > 0) "+" else if (balance < 0) "−" else ""}${minorMoney(abs(balance), group.currencyCode)}", hero.text)
                 }
             }
-            item {
-                Text(
-                    text = "LEDGER INFORMATION",
-                    color = Muted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                )
-            }
+            item { SectionHeading("Details") }
             item {
                 Panel {
                     LedgerDetailRow(
@@ -78,22 +65,8 @@ internal fun MemberDetailScreen(
                     )
                     LedgerDetailRow(
                         label = "Membership",
-                        value = if (!member.isActive) "Former member" else if (member.role == "owner") "Group owner" else "Active member",
+                        value = if (!member.isActive) "Former member" else if (member.role == "owner") "Group admin" else "Active member",
                         icon = Icons.Outlined.Person,
-                        showDivider = true
-                    )
-                    LedgerDetailRow(
-                        label = "Net Balance",
-                        value = if (balance > 0) "To receive ${minorMoney(balance, group.currencyCode)}" else if (balance < 0) "Owes ${minorMoney(abs(balance), group.currencyCode)}" else "Fully settled",
-                        icon = Icons.Outlined.AccountBalanceWallet,
-                        isValueGreen = balance > 0,
-                        showDivider = true
-                    )
-                    LedgerDetailRow(
-                        label = "Status",
-                        value = if (balance == 0L) "Settled" else "Active balance",
-                        icon = Icons.Outlined.CheckCircle,
-                        isBadge = true,
                         showDivider = true
                     )
                     LedgerDetailRow(
@@ -106,16 +79,7 @@ internal fun MemberDetailScreen(
                 }
             }
             if (memberDebts.isNotEmpty()) {
-                item {
-                    Text(
-                        text = "OUTSTANDING PAYMENTS (${memberDebts.size})",
-                        color = Muted,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.5.sp,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                    )
-                }
+                item { SectionHeading("Outstanding payments", "${memberDebts.size}") }
                 items(memberDebts) { debt: SharedDebtBalance -> DebtCard(debt, group.currencyCode, data, onSettleDebt) }
             }
         }

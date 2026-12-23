@@ -22,7 +22,7 @@ private val FAILURE_RED_DARK: Color = Color(0xFFFF7A70)
 enum class ColorStyle(val title: String, val description: String, val palette: StylePalette) {
     POP(
         "Pop",
-        "Warm cream with white cards and a deep ink hero: lime for highlights and the main action, money owed in green, money you owe in red.",
+        "Cream, deep ink and lime",
         StylePalette(
             primary = Tone(Color(0xFF1F1B3A), Color(0xFFC6F432), Color(0xFF14112B)),
             secondary = Tone(Color(0xFF5E5A78), Color(0xFFB9B5D6), Color(0xFF14112B)),
@@ -33,7 +33,7 @@ enum class ColorStyle(val title: String, val description: String, val palette: S
     ),
     MARIGOLD(
         "Marigold",
-        "Daylight cream with sand cards and a charcoal hero: marigold for the main action, money owed in green, money you owe in terracotta.",
+        "Cream, charcoal and marigold",
         StylePalette(
             primary = Tone(Color(0xFF1C1B18), Color(0xFFF5A623), Color(0xFF2E2D29)),
             secondary = Tone(Color(0xFF5F5C55), Color(0xFFB8B3A8), Color(0xFF2E2D29)),
@@ -44,7 +44,7 @@ enum class ColorStyle(val title: String, val description: String, val palette: S
     ),
     EMERALD_LEDGER(
         "Emerald Ledger",
-        "Deep emerald greens for growth and stability, with warm neutrals for daily tracking.",
+        "Deep green with warm neutrals",
         StylePalette(
             primary = Tone(Color(0xFF1B7A5A), Color(0xFF2EAD80), Color(0xFF0F4F3A)),
             secondary = Tone(Color(0xFF2D6A8F), Color(0xFF4A9BC2), Color(0xFF1A3F57)),
@@ -55,7 +55,7 @@ enum class ColorStyle(val title: String, val description: String, val palette: S
     ),
     SLATE_VIOLET(
         "Slate & Violet",
-        "Deep slate for local-first privacy, with a soft violet for the encrypted layer beneath.",
+        "Deep slate with soft violet",
         StylePalette(
             primary = Tone(Color(0xFF4C5F8A), Color(0xFF7389BE), Color(0xFF2A3550)),
             secondary = Tone(Color(0xFF6B4E9B), Color(0xFF9A7DC8), Color(0xFF2A3550)),
@@ -66,7 +66,7 @@ enum class ColorStyle(val title: String, val description: String, val palette: S
     ),
     WARM_COPPER(
         "Warm Copper",
-        "Terracotta and copper that make splitting feel friendly, on soft off-white backgrounds.",
+        "Terracotta and copper on off-white",
         StylePalette(
             primary = Tone(Color(0xFFC0633A), Color(0xFFE08A65), Color(0xFF7A3218)),
             secondary = Tone(Color(0xFF8A7355), Color(0xFFB5A07D), Color(0xFF7A3218)),

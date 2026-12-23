@@ -34,7 +34,6 @@ import com.just_sri.suvidha.expenses.ui.AppData
 import com.just_sri.suvidha.expenses.ui.AppViewModel
 import com.just_sri.suvidha.expenses.ui.components.ConfirmDialog
 import com.just_sri.suvidha.expenses.ui.components.ErrorText
-import com.just_sri.suvidha.expenses.ui.components.GroupBalanceStrip
 import com.just_sri.suvidha.expenses.ui.components.InputField
 import com.just_sri.suvidha.expenses.ui.components.PageColumn
 import com.just_sri.suvidha.expenses.ui.minorMoney
@@ -42,6 +41,9 @@ import com.just_sri.suvidha.expenses.ui.screens.ChatScreen
 import com.just_sri.suvidha.expenses.ui.theme.Danger
 import com.just_sri.suvidha.expenses.ui.theme.currencySymbol
 import kotlinx.coroutines.delay
+import com.just_sri.suvidha.expenses.ui.components.ChatHeader
+import com.just_sri.suvidha.expenses.ui.components.BalanceStrip
+import kotlin.math.abs
 
 @Composable
 internal fun GroupScreen(group: SharedGroupEntity, data: AppData, model: AppViewModel, navigate: (String) -> Unit, back: () -> Unit) {
@@ -88,10 +90,10 @@ internal fun GroupScreen(group: SharedGroupEntity, data: AppData, model: AppView
         )
     } else {
         PageColumn {
-            GroupChatHeader(group.name, back, { navigate("members/${group.id}") }) {
+            ChatHeader(group.name, peopleText(data.members.count { it.groupId == group.id && it.isActive }), onBack = back, onOpen = { navigate("members/${group.id}") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box {
-                        IconButton({ menu = true }, Modifier.size(40.dp)) { Icon(Icons.Outlined.MoreVert, "Group options") }
+                        IconButton({ menu = true }, Modifier.size(48.dp)) { Icon(Icons.Outlined.MoreVert, "Group options") }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("View balances") }, { menu = false; isBalancesOpen = true })
                             DropdownMenuItem({ Text("Group settings") }, { menu = false; navigate("members/${group.id}") })
@@ -100,7 +102,11 @@ internal fun GroupScreen(group: SharedGroupEntity, data: AppData, model: AppView
                     }
                 }
             }
-            GroupBalanceStrip(netAmountMinor = ownNetMinor, currencyCode = group.currencyCode, onClick = { isBalancesOpen = true })
+            BalanceStrip(
+                label = if (ownNetMinor == 0L) "All settled up" else if (ownNetMinor > 0) "You're owed" else "You owe",
+                amount = if (ownNetMinor == 0L) null else minorMoney(abs(ownNetMinor), group.currencyCode),
+                isOwedToYou = ownNetMinor > 0, action = "Balances", onClick = { isBalancesOpen = true },
+            )
             if (projection.pendingEventIds.isNotEmpty()) {
                 HelpText("Some updates are missing. Sync to finish.", Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
             }
@@ -112,7 +118,7 @@ internal fun GroupScreen(group: SharedGroupEntity, data: AppData, model: AppView
             ChatScreen(
                 group = group,
                 data = data,
-                model = model,
+                model = model, navigate = navigate,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
         }
@@ -155,3 +161,5 @@ internal fun GroupScreen(group: SharedGroupEntity, data: AppData, model: AppView
     removeDebt?.let { debt -> ConfirmDialog("Delete outstanding debt?", "Removed for everyone. History stays.", "Delete", { removeDebt = null },
         { model.perform("Debt removed", { removeDebt = null }) { model.deleteDebt(group.id, debt.debtUnitId) } }, model.busy) }
 }
+
+private fun peopleText(count: Int): String = if (count == 1) "1 person" else "$count people"

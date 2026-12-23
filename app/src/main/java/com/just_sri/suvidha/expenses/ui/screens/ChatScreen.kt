@@ -1,5 +1,6 @@
 package com.just_sri.suvidha.expenses.ui.screens
 
+import androidx.compose.foundation.border
 import com.just_sri.suvidha.expenses.ui.components.SenderLabel
 import com.just_sri.suvidha.expenses.ui.components.HelpText
 import androidx.compose.foundation.BorderStroke
@@ -78,23 +79,22 @@ import com.just_sri.suvidha.expenses.ui.theme.Ink
 import com.just_sri.suvidha.expenses.ui.theme.LocalSuvidhaColors
 import com.just_sri.suvidha.expenses.ui.theme.Muted
 import com.just_sri.suvidha.expenses.ui.theme.SuvidhaColors
-import com.just_sri.suvidha.expenses.ui.theme.OnGreen
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.just_sri.suvidha.expenses.ui.components.PAGE_MARGIN
 
 @Composable
 internal fun ChatScreen(
     group: SharedGroupEntity,
     data: AppData,
     model: AppViewModel,
+    navigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var messageText: String by rememberSaveable(group.id) { mutableStateOf("") }
-    var isSplitOpen: Boolean by rememberSaveable(group.id) { mutableStateOf(false) }
-    var detailsId: String? by rememberSaveable(group.id) { mutableStateOf(null) }
     val projection: SharedLedgerProjection = remember(group, data.events, data.members) { data.projection(group) }
     val chatEvents: List<SharedLedgerEventRecord> = remember(projection, data.hiddenIds) {
         data.events.filter { it.groupId == group.id && (it.actionType == "chat_message" || it.actionType == "expense_added") && !isHiddenSplit(it, projection, data) }.sortedBy { it.createdAtMillis }
@@ -119,7 +119,7 @@ internal fun ChatScreen(
                 group = group,
                 projection = projection,
                 listState = listState,
-                onOpenSplit = { record: SharedLedgerEventRecord -> detailsId = record.id },
+                onOpenSplit = { record: SharedLedgerEventRecord -> navigate("split-detail/${group.id}/${record.id}") },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
         }
@@ -133,13 +133,11 @@ internal fun ChatScreen(
                     model.sendChatMessage(group.id, trimmedText)
                 }
             },
-            onAddSplit = { splitBlocker?.let { reason: String -> model.message = reason } ?: run { isSplitOpen = true } },
+            onAddSplit = { splitBlocker?.let { reason: String -> model.message = reason } ?: run { navigate("split-group/${group.id}") } },
             canSplit = !model.busy,
             canSend = messageText.isNotBlank() && !model.busy
         )
     }
-    if (isSplitOpen) AddExpenseHost(data, model, { isSplitOpen = false }, group = group)
-    detailsId?.let { id: String -> chatEvents.find { it.id == id }?.let { record: SharedLedgerEventRecord -> GroupBreakdownHost(record, group, data, model) { detailsId = null } } }
 }
 
 @Composable
@@ -193,7 +191,7 @@ private fun ChatMessageList(
     LazyColumn(
         state = listState,
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 8.dp, bottom = 12.dp),
     ) {
         itemsIndexed(chatEvents, key = { _, record -> record.id }) { index: Int, record: SharedLedgerEventRecord ->
             val currentDay: LocalDate = Instant.ofEpochMilli(record.createdAtMillis).atZone(model.zone).toLocalDate()
@@ -269,9 +267,6 @@ internal fun chatBubbleColors(isOutgoing: Boolean): ChatBubbleColors {
 
 /** Widest a text bubble grows before wrapping. */
 internal val CHAT_BUBBLE_MAX_WIDTH: Dp = 285.dp
-
-/** Avatar in the friend and group chat headers. */
-internal val CHAT_HEADER_AVATAR_SIZE: Dp = 40.dp
 
 internal fun chatBubbleShape(isOutgoing: Boolean, startsRun: Boolean): RoundedCornerShape = when {
     !startsRun -> RoundedCornerShape(18.dp)
@@ -355,20 +350,19 @@ internal fun ChatComposer(
     val colors: SuvidhaColors = LocalSuvidhaColors.current
     Surface(
         modifier = Modifier.fillMaxWidth().imePadding(),
-        color = Canvas,
-        border = BorderStroke(1.dp, BorderLight)
+        color = Canvas
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             IconButton(
                 onClick = onAddSplit,
-                modifier = Modifier.size(COMPOSER_BUTTON_SIZE).background(if (canSplit) colors.palette.accent.base else Ui.Neutral, CircleShape),
+                modifier = Modifier.size(COMPOSER_BUTTON_SIZE).background(CardSurface, CircleShape).border(1.dp, BorderLight, CircleShape),
                 enabled = canSplit
             ) {
-                Icon(Icons.Outlined.Add, "Add split or IOU", tint = if (canSplit) colors.palette.neutrals.text else Muted, modifier = Modifier.size(24.dp))
+                Icon(Icons.Outlined.Add, "Add split or IOU", tint = if (canSplit) Ink else Muted, modifier = Modifier.size(24.dp))
             }
             OutlinedTextField(
                 value = messageText,
@@ -394,13 +388,13 @@ internal fun ChatComposer(
                     keyboard?.hide()
                     focusManager.clearFocus()
                 },
-                modifier = Modifier.size(COMPOSER_BUTTON_SIZE).background(if (canSend) Green else Ui.Neutral, CircleShape),
+                modifier = Modifier.size(COMPOSER_BUTTON_SIZE).background(if (canSend) colors.palette.accent.base else Ui.Neutral, CircleShape),
                 enabled = canSend
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_send),
                     contentDescription = "Send message",
-                    tint = if (canSend) OnGreen else Muted,
+                    tint = if (canSend) colors.palette.neutrals.text else Muted,
                     modifier = Modifier.size(18.dp)
                 )
             }

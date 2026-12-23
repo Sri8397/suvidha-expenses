@@ -25,7 +25,7 @@ private val TAB_HEADER_PADDING: Dp = 20.dp
 internal fun TabHeader(title: String, action: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = TAB_HEADER_MIN_HEIGHT).padding(horizontal = TAB_HEADER_PADDING),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(title, Modifier.weight(1f), color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, Modifier.weight(1f), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         action()
     }
 }

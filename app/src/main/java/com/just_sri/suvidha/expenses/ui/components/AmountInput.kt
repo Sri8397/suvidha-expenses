@@ -1,8 +1,12 @@
 package com.just_sri.suvidha.expenses.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
+import com.just_sri.suvidha.expenses.ui.theme.BorderLight
+import com.just_sri.suvidha.expenses.ui.theme.Canvas
+import androidx.compose.ui.unit.Dp
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
@@ -32,17 +36,16 @@ import kotlinx.coroutines.delay
 private const val AUTO_FOCUS_DELAY_MS: Long = 150L
 private const val LONG_AMOUNT_LENGTH: Int = 9
 private const val MAX_AMOUNT_DIGITS: Int = 12
-private val AMOUNT_TEXT_SIZE: TextUnit = 44.sp
-private val LONG_AMOUNT_TEXT_SIZE: TextUnit = 34.sp
-private val CURRENCY_TEXT_SIZE: TextUnit = 28.sp
-private val AMOUNT_LETTER_SPACING: TextUnit = (-1).sp
+private val AMOUNT_TEXT_SIZE: TextUnit = 36.sp
+private val LONG_AMOUNT_TEXT_SIZE: TextUnit = 28.sp
+private val AMOUNT_HEIGHT: Dp = 68.dp
 
 /**
- * The big amount at the top of the add-expense sheet. It takes focus as soon as it appears so the numeric keypad is
+ * The big amount field of the add-expense sheet. It takes focus as soon as it appears so the numeric keypad is
  * already open; the cursor is the style's accent colour.
  */
 @Composable
-internal fun AmountInput(value: String, onChange: (String) -> Unit, symbol: String, fractionDigits: Int, modifier: Modifier = Modifier) {
+internal fun AmountInput(value: String, onChange: (String) -> Unit, fractionDigits: Int, modifier: Modifier = Modifier) {
     val focusRequester: FocusRequester = remember { FocusRequester() }
     val amountSize: TextUnit = if (value.length > LONG_AMOUNT_LENGTH) LONG_AMOUNT_TEXT_SIZE else AMOUNT_TEXT_SIZE
     LaunchedEffect(Unit) {
@@ -54,19 +57,21 @@ internal fun AmountInput(value: String, onChange: (String) -> Unit, symbol: Stri
         onValueChange = { typed: String -> onChange(sanitizeAmount(typed, fractionDigits)) },
         modifier = modifier.fillMaxWidth().focusRequester(focusRequester).semantics { contentDescription = "Amount" },
         singleLine = true,
-        textStyle = TextStyle(color = Ink, fontSize = amountSize, fontWeight = FontWeight.Bold, letterSpacing = AMOUNT_LETTER_SPACING),
+        textStyle = TextStyle(color = Ink, fontSize = amountSize, fontWeight = FontWeight.Bold),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         cursorBrush = SolidColor(LocalSuvidhaColors.current.palette.accent.base),
-        decorationBox = { inner: @Composable () -> Unit ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Text(symbol, color = Muted, fontSize = CURRENCY_TEXT_SIZE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text("0", color = Muted, fontSize = amountSize, fontWeight = FontWeight.Bold, letterSpacing = AMOUNT_LETTER_SPACING)
-                    inner()
-                }
-            }
-        },
+        decorationBox = { inner: @Composable () -> Unit -> AmountFrame(value.isEmpty(), amountSize, inner) },
     )
+}
+
+@Composable
+private fun AmountFrame(isEmpty: Boolean, amountSize: TextUnit, inner: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = Ui.FieldRadius, color = Canvas, border = BorderStroke(1.dp, BorderLight)) {
+        Box(Modifier.heightIn(min = AMOUNT_HEIGHT).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+            if (isEmpty) Text("0", color = Muted, fontSize = amountSize, fontWeight = FontWeight.Bold)
+            inner()
+        }
+    }
 }
 
 /** Keeps only what can be a valid amount: digits and at most [fractionDigits] after one point. */

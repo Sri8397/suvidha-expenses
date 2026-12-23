@@ -65,8 +65,6 @@ internal data class BackupPreview(
     val groupCount: Int,
     val eventCount: Int,
     val identityIncluded: Boolean,
-    val mlsGroupCount: Int,
-    val linkedIdentityCount: Int = 0,
 )
 
 internal class BackupFormatException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -166,7 +164,7 @@ internal object BackupFingerprint {
 
 /** Payload version is independent of the encrypted container version and Room version. */
 internal object BackupJsonCodec {
-    private const val payloadVersion = 5
+    private const val payloadVersion = 6
     private const val maxProfileTextLength = 100
     private const val maxCurrencyLength = 8
     private const val maxCategories = 100
@@ -231,7 +229,7 @@ internal object BackupJsonCodec {
         catch (e: Exception) { throw BackupFormatException("Backup contents are invalid.", e) }
     }
 
-    fun preview(s: AppBackupSnapshot) = BackupPreview(s.createdAtMillis, s.expenses.size, s.friends.size, s.splits.size, s.groups.size, s.events.size, s.identityPrivateKeyHex != null, s.mlsGroupStates.size, s.memberFriendLinks.size)
+    fun preview(s: AppBackupSnapshot) = BackupPreview(s.createdAtMillis, s.expenses.size, s.friends.size, s.splits.size, s.groups.size, s.events.size, s.identityPrivateKeyHex != null)
 
     fun validate(s: AppBackupSnapshot) {
         fun <T> unique(items: List<T>, key: (T) -> String, label: String) {
@@ -328,6 +326,7 @@ internal object BackupJsonCodec {
         .put("amountMinor", amountMinor).put("currencyCode", currencyCode).put("isPaidBySender", isPaidBySender).put("createdAtMillis", createdAtMillis)
         .put("syncState", syncState).putNullable("wrapEventJson", wrapEventJson).putNullable("rumorId", rumorId)
         .putNullable("selfWrapEventJson", selfWrapEventJson).put("isSeen", isSeen).put("receiptSent", receiptSent)
+        .putNullable("shareMinor", shareMinor)
     private fun JSONObject.toDirectMessage() = DirectMessageEntity(
         id = getString("id"),
         friendId = getString("friendId"),
@@ -344,6 +343,7 @@ internal object BackupJsonCodec {
         selfWrapEventJson = nullableString("selfWrapEventJson"),
         isSeen = optBoolean("isSeen", false),
         receiptSent = optString("receiptSent", DirectReceiptLevel.NONE),
+        shareMinor = nullableLong("shareMinor"),
     )
     private fun SharedLedgerEventRecord.toJson() =JSONObject().put("id", id).put("groupId", groupId).put("schemaVersion", schemaVersion).put("actorMemberId", actorMemberId).put("actionType", actionType).put("payloadJson", payloadJson).put("parentEventIdsJson", parentEventIdsJson).put("createdAtMillis", createdAtMillis).put("description", description).putNullable("transportEventJson", transportEventJson).put("syncState", syncState)
     private fun JSONObject.putNullable(key: String, value: Any?) = put(key, value ?: JSONObject.NULL)

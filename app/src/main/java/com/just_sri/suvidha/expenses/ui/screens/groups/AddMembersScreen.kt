@@ -1,5 +1,6 @@
 package com.just_sri.suvidha.expenses.ui.screens.groups
 
+import com.just_sri.suvidha.expenses.ui.screens.SearchKindChips
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,12 +26,12 @@ import com.just_sri.suvidha.expenses.ui.components.Panel
 import com.just_sri.suvidha.expenses.ui.components.RowActionButton
 import com.just_sri.suvidha.expenses.ui.screens.SearchEmpty
 import com.just_sri.suvidha.expenses.ui.screens.friendSubtitle
-import com.just_sri.suvidha.expenses.ui.screens.SearchHeading
 import com.just_sri.suvidha.expenses.ui.screens.SearchKind
 import com.just_sri.suvidha.expenses.ui.screens.SearchPage
 import com.just_sri.suvidha.expenses.ui.screens.UsernameLookup
 import com.just_sri.suvidha.expenses.ui.screens.rememberUsernameLookup
 import com.just_sri.suvidha.expenses.ui.screens.usernameResult
+import com.just_sri.suvidha.expenses.ui.components.SectionHeading
 
 /** Size of the friend photo shown on a candidate row. */
 private val PHOTO_AVATAR_SIZE: Dp = 40.dp
@@ -54,14 +55,14 @@ internal fun AddMembersScreen(group: SharedGroupEntity, data: AppData, model: Ap
     val friends: List<Friend> = if (text.isEmpty()) candidates else Fuzzy.rankByNameOrKey(text, candidates, { it.name }, { data.friendKey(it.id) })
     val showFriends: Boolean = (picked.isEmpty() || SearchKind.Friends in picked) && friends.isNotEmpty()
     val showUsername: Boolean = (picked.isEmpty() || SearchKind.Username in picked) && lookup.canLookup
-    SearchPage(query, { query = it }, "Add to ${group.name}", ADD_MEMBER_KINDS, picked, { picked = it }, back) {
+    SearchPage(query, { query = it }, "Add to ${group.name}", { SearchKindChips(ADD_MEMBER_KINDS, picked) { picked = it } }, back) {
         if (!showFriends && !showUsername) item { SearchEmpty(if (candidates.isEmpty()) "No friends to add" else "No matches", "Type an exact @username to find someone new.") }
         if (showFriends) {
-            item { SearchHeading("Friends") }
+            item { SectionHeading("Friends") }
             items(friends, key = { it.id }) { friend: Friend -> CandidateCard(friend, text, availability, group, data, model, back) }
         }
         if (showUsername) usernameResult(text, lookup, model, navigate)
-        item { TextButton({ navigate("new-friend") }) { Text("+ Add a friend by public ID") } }
+        item { TextButton({ navigate("new-friend") }) { Text("Add a friend by public ID") } }
     }
 }
 

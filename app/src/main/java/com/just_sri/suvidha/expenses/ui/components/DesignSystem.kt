@@ -1,5 +1,8 @@
 package com.just_sri.suvidha.expenses.ui.components
 
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.Image
@@ -15,9 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
@@ -66,13 +66,23 @@ import com.just_sri.suvidha.expenses.ui.theme.SuvidhaColors
 import com.just_sri.suvidha.expenses.ui.theme.Muted
 import com.just_sri.suvidha.expenses.ui.theme.OnGreen
 import com.just_sri.suvidha.expenses.ui.theme.ThemePreference
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import android.view.View
+import android.view.Window
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 
 internal val Inter = FontFamily(Font(R.font.inter_400, FontWeight.Normal), Font(R.font.inter_500, FontWeight.Medium), Font(R.font.inter_600, FontWeight.SemiBold), Font(R.font.inter_700, FontWeight.Bold))
 internal val Wordmark = FontFamily(Font(R.font.manrope_bold, FontWeight.Bold))
 
 private val FILTER_CHIP_HEIGHT: Dp = 36.dp
 private val FILTER_CHIP_PADDING: Dp = 16.dp
-private val FILTER_CHIP_SPACING: Dp = 8.dp
 private val FILTER_CHIP_TEXT_SIZE: TextUnit = 13.sp
 
 internal object Ui {
@@ -109,24 +119,30 @@ internal fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun PageList(modifier: Modifier = Modifier, bottomPadding: Dp = 28.dp, content: LazyListScope.() -> Unit) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 16.dp, 20.dp, bottomPadding),
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(PAGE_MARGIN, 8.dp, PAGE_MARGIN, bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
+/** Space between the screen edge and everything on a page. */
+internal val PAGE_MARGIN: Dp = 20.dp
+private val HEADER_BUTTON_SIZE: Dp = 48.dp
+private val HEADER_BUTTON_INSET: Dp = 12.dp
+
+/** Title of an inner page. Main tabs use [TabHeader]. */
 @Composable
 internal fun PageHeader(title: String, onBack: (() -> Unit)? = null, leading: (@Composable () -> Unit)? = null, action: (@Composable RowScope.() -> Unit)? = null) {
-    Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (onBack != null) IconButton(onBack, Modifier.size(40.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.size(24.dp), tint = Green)
-            }
-            leading?.invoke()
-            Text(title, Modifier.weight(1f), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            action?.invoke(this)
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = PAGE_MARGIN),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (onBack != null) IconButton(onBack, Modifier.size(HEADER_BUTTON_SIZE).offset(x = -HEADER_BUTTON_INSET)) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.size(24.dp), tint = Ink)
         }
-        HorizontalDivider(color = BorderLight)
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(title, Modifier.weight(1f), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        action?.invoke(this)
     }
 }
 
@@ -142,6 +158,17 @@ internal fun SaveHeaderButton(enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+internal val FeatureShape: RoundedCornerShape = RoundedCornerShape(24.dp)
+
+private val FEATURE_LEDGE: Dp = 5.dp
+
+/** The ink edge under a feature card, like a printed ticket. The card itself is drawn on top of it. */
+@Composable
+internal fun Modifier.inkLedge(): Modifier {
+    val color: Color = Ink
+    return drawBehind { drawRoundRect(color, cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx())) }.padding(bottom = FEATURE_LEDGE)
+}
+
 private val SAVE_TICK_SIZE: Dp = 36.dp
 private val SAVE_TICK_ICON_SIZE: Dp = 20.dp
 
@@ -150,13 +177,6 @@ private val SAVE_TICK_ICON_SIZE: Dp = 20.dp
 internal fun UnsavedChangesGuard(hasChanges: Boolean, isAsking: Boolean, onAskingChange: (Boolean) -> Unit, onLeave: () -> Unit) {
     BackHandler(enabled = hasChanges) { onAskingChange(true) }
     if (isAsking) ConfirmDialog("Discard changes?", "Your edits will not be saved.", "Discard", { onAskingChange(false) }, { onAskingChange(false); onLeave() })
-}
-
-@Composable
-internal fun AddHeaderButton(description: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(40.dp), enabled = enabled) {
-        Icon(Icons.Outlined.Add, description, Modifier.size(26.dp), tint = Green)
-    }
 }
 
 private val SHEET_CORNER_RADIUS: Dp = 20.dp
@@ -169,6 +189,7 @@ internal fun AppBottomSheet(
     onDismiss: () -> Unit,
     isDismissible: Boolean = true,
     height: SheetHeight = SheetHeight.FULL,
+    containerColor: Color = Canvas,
     content: @Composable ColumnScope.() -> Unit
 ): Unit {
     val canDismiss: State<Boolean> = rememberUpdatedState(isDismissible)
@@ -184,9 +205,21 @@ internal fun AppBottomSheet(
             confirmValueChange = { target: SheetValue -> target != SheetValue.Hidden || canDismiss.value }
         ),
         shape = RoundedCornerShape(topStart = SHEET_CORNER_RADIUS, topEnd = SHEET_CORNER_RADIUS),
-        containerColor = Canvas,
+        containerColor = containerColor,
     ) {
+        if (height == SheetHeight.FULL) MatchStatusBarIcons()
         Column(Modifier.fillMaxWidth().then(sizing), content = content)
+    }
+}
+
+/** A full sheet covers the status bar, so in light mode its icons must turn dark to stay readable. */
+@Composable
+private fun MatchStatusBarIcons() {
+    val view: View = LocalView.current
+    val isLight: Boolean = !LocalSuvidhaColors.current.isDark
+    SideEffect {
+        val window: Window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = isLight
     }
 }
 
@@ -205,14 +238,14 @@ internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnSco
 @Composable
 internal fun SectionHeading(title: String, detail: String? = null, action: (@Composable () -> Unit)? = null) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 0.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
             if (detail != null) {
                 val detailText: String = if (detail.all { it.isDigit() }) "· $detail" else detail
                 Text(detailText, color = Muted, fontSize = 13.sp)
@@ -278,52 +311,6 @@ internal fun IconTile(icon: Painter, background: Color = Ui.Mint, tint: Color = 
 }
 
 internal fun initials(name: String): String = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "S" }
-
-@Composable
-internal fun PreferenceRow(
-    title: String,
-    subtitle: String? = null,
-    icon: (@Composable () -> Unit)? = null,
-    trailingContent: (@Composable () -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    divider: Boolean = false
-): Unit {
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (icon != null) icon()
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = title,
-                    color = Ink,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 21.sp
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        color = Muted,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    )
-                }
-            }
-            if (trailingContent != null) trailingContent()
-        }
-        if (divider) ListDivider()
-    }
-}
 
 /** A person's photo cropped to a circle of [size]. */
 @Composable
@@ -408,11 +395,11 @@ internal fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier
 
 /** The accent call to action (lime in Pop): accent fill, dark text, faded when disabled. */
 @Composable
-internal fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape = CircleShape) {
     val colors: SuvidhaColors = LocalSuvidhaColors.current
     val container: Color = colors.palette.accent.base
     val content: Color = if (colors.isDark) colors.canvas else colors.palette.neutrals.text
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = enabled, shape = CircleShape,
+    Button(onClick, modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = enabled, shape = shape,
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content,
             disabledContainerColor = container.copy(alpha = ACCENT_DISABLED_FILL_ALPHA), disabledContentColor = content.copy(alpha = ACCENT_DISABLED_TEXT_ALPHA)),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)) {
@@ -421,11 +408,31 @@ internal fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier 
 }
 
 @Composable
-internal fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     OutlinedButton(onClick, modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = enabled, shape = CircleShape,
-        border = BorderStroke(1.dp, BorderLight), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+        border = BorderStroke(1.5.dp, if (enabled) Ink else BorderLight), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+        if (icon != null) Icon(icon, null, Modifier.padding(end = 8.dp).size(18.dp), tint = Ink)
         Text(text, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
+}
+
+/** Delete, remove and cancel: red text and outline, the same size as the other buttons. */
+@Composable
+internal fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    OutlinedButton(onClick, modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = enabled, shape = CircleShape,
+        border = BorderStroke(1.5.dp, if (enabled) Danger else BorderLight), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(text, color = if (enabled) Danger else Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The one on/off switch. */
+@Composable
+internal fun AppSwitch(isChecked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    val colors: SuvidhaColors = LocalSuvidhaColors.current
+    Switch(isChecked, onChange, enabled = enabled, colors = SwitchDefaults.colors(
+        checkedThumbColor = colors.onGreen, checkedTrackColor = colors.green, uncheckedThumbColor = colors.cardSurface, uncheckedTrackColor = colors.muted,
+        uncheckedBorderColor = Color.Transparent, checkedBorderColor = Color.Transparent,
+    ))
 }
 
 @Composable
@@ -433,7 +440,7 @@ internal fun InputField(value: String, onChange: (String) -> Unit, placeholder: 
     modifier: Modifier = Modifier, multiline: Boolean = false, keyboard: KeyboardOptions = KeyboardOptions.Default,
     error: Boolean = false, transformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
-    labelTrailing: (@Composable () -> Unit)? = null) {
+    labelTrailing: (@Composable () -> Unit)? = null, fill: Color = CardSurface) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (label != null || labelTrailing != null) {
             Row(
@@ -450,7 +457,7 @@ internal fun InputField(value: String, onChange: (String) -> Unit, placeholder: 
             shape = Ui.FieldRadius, keyboardOptions = keyboard, isError = error, visualTransformation = transformation,
             trailingIcon = trailing, textStyle = TextStyle(color = Ink, fontSize = 16.sp, lineHeight = 22.sp),
             colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = BorderLight, focusedBorderColor = Green,
-                unfocusedContainerColor = CardSurface, focusedContainerColor = CardSurface))
+                unfocusedContainerColor = fill, focusedContainerColor = fill))
     }
 }
 
@@ -501,13 +508,13 @@ internal fun SearchField(query: String, onChange: (String) -> Unit, placeholder:
 }
 
 @Composable
-internal fun Segments(options: List<String>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun Segments(options: List<String>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Row(modifier.clip(CircleShape).background(Ui.Neutral).padding(4.dp)) {
         options.forEach { option ->
-            Surface(onClick = { onSelect(option) }, color = if (selected == option) Green else Color.Transparent,
+            Surface(onClick = { onSelect(option) }, enabled = enabled, color = if (selected == option) Green else Color.Transparent,
                 shape = CircleShape, modifier = Modifier.weight(1f)) {
-                Box(Modifier.heightIn(min = 38.dp).padding(horizontal = 10.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    Text(option, color = if (selected == option) OnGreen else Muted, fontSize = 12.sp,
+                Box(Modifier.heightIn(min = 40.dp).padding(horizontal = 10.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text(option, color = if (selected == option) OnGreen else Muted, fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -516,17 +523,8 @@ internal fun Segments(options: List<String>, selected: String, onSelect: (String
 }
 
 @Composable
-internal fun FilterChips(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FILTER_CHIP_SPACING)) {
-        options.forEach { value ->
-            SharedFilterChip(label = value, selected = value == selected, onClick = { onSelect(value) })
-        }
-    }
-}
-
-@Composable
-internal fun SharedFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(onClick, shape = CircleShape, color = if (selected) Ui.Mint else Color.Transparent,
+internal fun SharedFilterChip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(onClick, enabled = enabled, shape = CircleShape, color = if (selected) Ui.Mint else Color.Transparent,
         border = BorderStroke(1.dp, if (selected) Green else BorderLight)) {
         Box(Modifier.heightIn(min = FILTER_CHIP_HEIGHT).padding(horizontal = FILTER_CHIP_PADDING), contentAlignment = Alignment.Center) {
             Text(label, color = if (selected) Green else Muted, fontSize = FILTER_CHIP_TEXT_SIZE, maxLines = 1,
@@ -536,8 +534,10 @@ internal fun SharedFilterChip(label: String, selected: Boolean, onClick: () -> U
 }
 
 @Composable
-internal fun EmptyState(title: String, description: String, action: (@Composable () -> Unit)? = null) {
+internal fun EmptyState(title: String, description: String, hasScene: Boolean = true, action: (@Composable () -> Unit)? = null) {
+    val colors: SuvidhaColors = LocalSuvidhaColors.current
     Panel {
+        if (hasScene) SceneStrip(Modifier.fillMaxWidth().height(EMPTY_SCENE_HEIGHT), background = colors.cardSurface)
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             HelpText(description)
@@ -545,6 +545,8 @@ internal fun EmptyState(title: String, description: String, action: (@Composable
         }
     }
 }
+
+private val EMPTY_SCENE_HEIGHT: Dp = 132.dp
 
 /** The one style for hints, sheet messages and empty-state descriptions. Keep the copy to one short line. */
 @Composable

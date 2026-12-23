@@ -22,15 +22,17 @@
 
 ## Features
 
-The app has four tabs.
+The app has three tabs.
 
 | Tab | What it does |
 | --- | --- |
-| **Home** | Shows who owes whom first, then your spending. Hide every amount with one tap |
-| **Friends** | Friends and groups in one list, each with its balance, chat, splits and payments |
-| **Spending** | Your expenses and income by period and category, with spend limits |
-| **You** | Profile, QR code, theme, currency, relays and backups |
+| **Home** | This month's spending, the spend limit, where the money went and recent entries. Each month has its own page |
+| **Friends** | Friends and groups with their balances. Each opens its bills, with chat one tap away |
+| **You** | Your ID card and QR code, spend limit, categories, currency, notifications, colour style, backup and advanced settings |
 
+The **+** button adds an expense or a bill. Search and notifications are at the top of Home.
+
+- **Split your way.** Split a bill equally, as a full amount, by exact amounts or by shares.
 - **Splits need a yes.** A split someone adds with you counts only after you approve it. A payment you report counts once the person who is owed approves it.
 - **Settle up.** Pay all or part of what you owe, with a UPI payment link. Groups can also show the fewest payments that settle everyone.
 - **Add friends without contacts access.** Use a QR code, an invite link, an @username or a public ID.
@@ -55,11 +57,12 @@ The current design is **Pop**: a warm cream background, white cards, one deep in
 | Red | `#C83E37` | Money you owe, failures and destructive actions |
 
 - **One hero per screen.** The most important amount sits on an ink card.
+- **One street scene.** An auto-rickshaw drives through the skyline on the welcome screen, Home and empty pages. Motion is short, and stops if the phone has animations turned off.
 - **One card per person, group or payment.** Settings and transaction lists stay grouped in a single card.
 - **Never colour alone.** Every balance also has a word or a sign.
-- **Short amounts in lists**, such as ₹24,501 or ₹1.14L. Detail screens show the exact amount.
+- **Pictures drawn from your data.** Each page's hero shows its own numbers: the month's categories, a bill and its shares, or the people in a group.
 
-Marigold, Emerald Ledger, Slate & Violet and Warm Copper are also in **You → Theme**, and every style has a dark mode. The colours are defined in [`ColorStyle.kt`](app/src/main/java/com/just_sri/suvidha/expenses/ui/theme/ColorStyle.kt), and the rules for using them are in [`AGENTS.md`](AGENTS.md).
+Marigold, Emerald Ledger, Slate & Violet and Warm Copper are also in **You → Color style**, and every style has a dark mode. The colours are defined in [`ColorStyle.kt`](app/src/main/java/com/just_sri/suvidha/expenses/ui/theme/ColorStyle.kt), and the rules for using them are in [`AGENTS.md`](AGENTS.md).
 
 ## Build it
 

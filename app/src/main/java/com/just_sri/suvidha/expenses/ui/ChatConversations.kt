@@ -30,16 +30,6 @@ internal data class ChatConversation(
     val isUnsettled: Boolean get() = abs(balance) >= SETTLED_BALANCE_LIMIT
 }
 
-internal enum class ChatFilter(val label: String) {
-    ALL("All"), UNSETTLED("Unsettled"), GROUPS("Groups");
-
-    fun matches(conversation: ChatConversation): Boolean = when (this) {
-        ALL -> true
-        UNSETTLED -> conversation.isUnsettled
-        GROUPS -> conversation.kind == ChatKind.GROUP
-    }
-}
-
 private const val NEEDS_ANSWER_PREVIEW: String = "Needs your approval"
 
 private val GROUP_ACTIVITY_TYPES: Set<String> = setOf("chat_message", "expense_added")
@@ -48,9 +38,6 @@ private val GROUP_ACTIVITY_TYPES: Set<String> = setOf("chat_message", "expense_a
 internal fun buildConversations(data: AppData, groups: List<SharedGroupEntity>, currencyCode: String): List<ChatConversation> =
     (data.friends.map { friend: Friend -> friendConversation(data, friend, currencyCode) } + groups.map { group: SharedGroupEntity -> groupConversation(data, group) })
         .sortedByDescending { it.timestampMillis }
-
-internal fun filterConversations(conversations: List<ChatConversation>, filter: ChatFilter, query: String): List<ChatConversation> =
-    conversations.filter { filter.matches(it) && (query.isBlank() || it.title.contains(query.trim(), true) || it.preview.contains(query.trim(), true)) }
 
 private fun friendConversation(data: AppData, friend: Friend, currencyCode: String): ChatConversation {
     val latest: DirectChatEntry? = data.shownDirectEntries.filter { it.original.friendId == friend.id }.maxByOrNull { it.original.createdAtMillis }

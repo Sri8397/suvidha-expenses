@@ -18,14 +18,14 @@ Native Android expense tracker and peer-to-peer shared ledger: Kotlin, Jetpack C
 
 ## Colour styles (Settings → Theme → Color style)
 - Five styles in `ui/theme/ColorStyle.kt`: Pop (default since the Pop redesign, light mode), Marigold, Emerald Ledger, Slate & Violet, Warm Copper. Values are exactly as designed.
-- Money owed to you uses `confirm` (green in Pop and Marigold, blue elsewhere); money you owe uses `danger` (terracotta red); always with a word or sign as well as colour.
+- Money owed to you or received uses `confirm` (green in Pop and Marigold, blue elsewhere); money you owe uses `danger` (terracotta red); always with a word or sign as well as colour.
 - Use only style colours. Never write `Color(0x…)`, `Color.White`, `Color.Black` or `Color.Gray` in UI code. Read `LocalSuvidhaColors.current`, or the tokens `Green`, `Ink`, `Muted`, `Canvas`, `CardSurface`, `BorderLight`, `Danger`, `Ui.Mint`, `Ui.Neutral`. Tints are `lerp` or alpha of style colours; `Color.Transparent` is allowed.
 - Semantic roles: **green** (`green`, the primary) = normal actions; **confirm** (`confirm`; green in Pop and Marigold) = success, money owed to you and actions that need confirmation; **red** (`danger`) = failure and destructive actions. The red is one fixed colour shared by all styles, because no palette has one.
 - Dark mode swaps each style's text and background, so it adds no colours. Every Material colour role is set from the style; Material's purple defaults must never leak.
 
 ## Database versions
-- Room version is `EXPENSE_DATABASE_VERSION` in `data/ExpenseData.kt`. Current: **8**.
-- v5 direct messages · v6 receipt and self-copy columns · v7 edit/delete columns (`action`, `referenceRumorId`) · v8 `expenses.currencyCode` (blank rows filled with the app currency on resume).
+- Room version is `EXPENSE_DATABASE_VERSION` in `data/ExpenseData.kt`. Current: **9**.
+- v5 direct messages · v6 receipt and self-copy columns · v7 edit/delete columns (`action`, `referenceRumorId`) · v8 `expenses.currencyCode` (blank rows filled with the app currency on resume) · v9 `direct_messages.shareMinor` (a friend split that is not half).
 - **Never change a migration after an APK containing it was built.** Add a new version. v6→v7 checks `PRAGMA table_info` before each `ALTER TABLE` because early test builds already had those columns.
 - After a schema change, build to regenerate `app/schemas/.../N.json`, and keep `app/src/androidTest` migration tests in step.
 
@@ -33,9 +33,13 @@ Native Android expense tracker and peer-to-peer shared ledger: Kotlin, Jetpack C
 - Every popup is an `AppSheet` or `ConfirmDialog` (bottom sheet). Do not add `AlertDialog` or centred popups, except Android's date picker.
 - Where a screen opens: a single field or choice (e.g. username, inside Edit profile) is a bottom sheet. A multi-page flow (chat, groups, friends) or a list setting (Theme, Currency, Time zone, Spend limit, Categories, Relays, Backup) is a full page, routed in `SuvidhaApp`.
 - Sheet heights come only from `SheetHeight` (`constants/AppConstants.kt`). Fixed sizes only: EXTRA_SMALL (20%) plain confirmations and the long-press message menu, SMALL action lists, MEDIUM one input or short form (AppSheet default), LARGE choice lists, FULL full forms. Button pairs split 50/50. Top padding comes from `statusBarTopPadding()` (`ui/components/SafeArea.kt`), which falls back to `FALLBACK_STATUS_BAR_TOP`.
-- Toasts use `AppToast.kt`: blue for success, red for failure. Report caught exceptions with `model.showFailure(failure, fallback)` (always red; internal errors show the fallback, never raw exception text). Plain `model.message` is a success unless its wording matches `ERROR_PREFIXES`.
-- Pop layout: a screen's one most important amount goes on `InkHeroCard` (`ui/components/InkHero.kt`), never on `Ink` directly, so it stays dark in dark mode. Each person, group or payment row gets its own `Panel`; settings and transaction lists share one. Balances use `BalanceBadge` or `AmountPill`.
-- Cards and bubbles: `RoundedCornerShape(16.dp)` for entry cards, `BorderLight` 1dp stroke.
+- Toasts use `AppToast.kt`: the same drop-in card as the alert banner (`NoticeCard`), with a confirm-colour tick for success and a red mark for failure. A save that raises a banner shows no "Saved" toast. Report caught exceptions with `model.showFailure(failure, fallback)` (always red; internal errors show the fallback, never raw exception text). Plain `model.message` is a success unless its wording matches `ERROR_PREFIXES`.
+- Page frame: tabs use `TabHeader`, inner pages `PageHeader`, chats `ChatHeader` with `BalanceStrip`. No divider under any header. Side margins are always `PAGE_MARGIN`. Groups of content start with `SectionHeading`.
+- Pop layout: a screen's one most important amount goes on `InkHeroCard` (`ui/components/InkHero.kt`), never on `Ink` directly, so it stays dark in dark mode. Each person, group or payment row gets its own `Panel`; settings and transaction lists share one. Balances use `BalanceRow` or `AmountPill`.
+- One control per job: `PrimaryButton`, `SecondaryButton`, `DangerButton`, `RowActionButton`, `Segments`, `SharedFilterChip`, `AppSwitch`. Do not restyle Material ones in a screen. Tap targets are at least 48dp.
+- Wording is sentence case, never all capitals. Text is flat: no gradients, glows or shadows on cards.
+- Scene and motion: `SceneStrip` (`ui/components/Scene.kt`) appears on the Home hero, the bill page and full-page empty states; the other page heroes use the pictures in `ui/components/HeroScenes.kt`. Motion comes only from `ui/components/Motion.kt`; it plays once, stays short, and ends at once when the phone removes animations.
+- Entry cards use `RoundedCornerShape(16.dp)` with a 1dp `BorderLight` stroke.
 
 ## Group, friend and direct-chat workflows
 - Group rules live in `app/rules/group_membership.yaml`; friend rules in `app/rules/friends.yaml`; direct chat in `app/rules/direct_chat.yaml`. Read the YAML before changing behaviour.

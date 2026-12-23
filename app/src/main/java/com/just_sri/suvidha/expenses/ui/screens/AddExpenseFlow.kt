@@ -1,5 +1,10 @@
 package com.just_sri.suvidha.expenses.ui.screens
 
+import com.just_sri.suvidha.expenses.ui.AddExpenseUiState
+import com.just_sri.suvidha.expenses.ui.components.photoFor
+import com.just_sri.suvidha.expenses.ui.components.SplitPage
+import com.just_sri.suvidha.expenses.notification.AlertMark
+import com.just_sri.suvidha.expenses.domain.minorAmountText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateListOf
@@ -117,7 +122,10 @@ internal fun AddExpenseHost(data: AppData, model: AppViewModel, onDismiss: () ->
         onSave = { saveExpense(data, model, context, inputs, group, friend, onDismiss) },
         onCancel = { if (!model.busy) onDismiss() },
     )
-    AddExpenseSheet(buildAddExpenseUiState(context, inputs), actions)
+    val state: AddExpenseUiState = buildAddExpenseUiState(context, inputs)
+    if (group != null) return SplitPage(state, actions) { FaceTile(group.name, isGroup = true) }
+    if (friend != null) return SplitPage(state, actions) { FaceTile(friend.name, photoFor(data.friendKey(friend.id))) }
+    AddExpenseSheet(state, actions)
 }
 
 private fun addExpenseContext(data: AppData, model: AppViewModel, group: SharedGroupEntity?, friend: Friend?): AddExpenseContext {
@@ -125,7 +133,7 @@ private fun addExpenseContext(data: AppData, model: AppViewModel, group: SharedG
     val kind: AddExpenseKind = if (group != null) AddExpenseKind.GROUP else if (friend != null) AddExpenseKind.FRIEND else AddExpenseKind.PERSONAL
     return AddExpenseContext(
         kind = kind,
-        heading = group?.let { "With ${it.name}" } ?: friend?.let { "With ${it.name}" } ?: "Add expense",
+        heading = group?.let { "Split with ${it.name}" } ?: friend?.let { "Split with ${it.name}" } ?: "Money spent",
         ownId = ownId,
         others = if (group != null) groupPeople(data, group) else friend?.let { listOf(ExpensePerson(it.id, it.name)) }.orEmpty(),
         currencyCode = group?.currencyCode ?: currencyCodeFor(model.currency),
@@ -143,13 +151,18 @@ private fun saveExpense(data: AppData, model: AppViewModel, context: AddExpenseC
     if (context.kind == AddExpenseKind.PERSONAL) return savePersonal(model, context, inputs, total, onDone)
     val outcome: SplitOutcome.Valid = addExpenseOutcome(context, inputs) as? SplitOutcome.Valid ?: return
     if (group != null) saveGroup(model, context, inputs, group, outcome.sharesMinor, onDone)
-    else if (friend != null) saveFriend(data, model, context, inputs, friend, total, onDone)
+    else if (friend != null) saveFriend(data, model, context, inputs, friend, total, outcome.sharesMinor, onDone)
 }
 
 private fun savePersonal(model: AppViewModel, context: AddExpenseContext, inputs: AddExpenseInputs, total: Long, onDone: () -> Unit) {
     val draft = ExpenseDraft(addExpenseCategory(context, inputs), SharedSplitMoney.format(total, context.currencyCode), inputs.note.trim(), context.currencyCode)
-    model.perform("Saved", onDone = onDone) {
+    model.perform(model.savedMessage, onDone = onDone) {
         model.repository.addExpense(draft)
+        val sign: String = if (inputs.isEarn) "+" else "−"
+        val name: String = draft.note.ifBlank { draft.category }
+        val state: String = if (inputs.isEarn) "Saved on your phone" else model.limitSummary()
+        val detail: String = if (name.equals(draft.category, ignoreCase = true)) state else "${draft.category} · $state"
+        model.noteAlert("$sign${minorAmountText(total, context.currencyCode)} · $name", detail, "expenses", if (inputs.isEarn) AlertMark.INCOME else AlertMark.ENTRY, draft.category)
         model.checkSpendAlerts()
     }
 }
@@ -157,18 +170,27 @@ private fun savePersonal(model: AppViewModel, context: AddExpenseContext, inputs
 private fun saveGroup(model: AppViewModel, context: AddExpenseContext, inputs: AddExpenseInputs, group: SharedGroupEntity, sharesMinor: Map<String, Long>, onDone: () -> Unit) {
     val owed: Map<String, Long> = sharesMinor.filterKeys { it != context.ownId }.filterValues { it > 0L }
     val draft = SharedExpenseDraft(inputs.note.trim().ifBlank { DEFAULT_SHARED_TITLE }, owed)
-    model.perform("Saved", onDone = onDone) {
+    model.perform(model.savedMessage, onDone = onDone) {
         model.addSplit(group.id, draft)
+        model.noteAlert("New group expense · ${group.name}", "You added ${minorAmountText(owed.values.sum(), context.currencyCode)} for ${draft.note}", "groups")
         model.backgroundSync()
     }
 }
 
-/** A 1-to-1 split is an even split sent as a chat card, which both of you see and which moves both balances. */
-private fun saveFriend(data: AppData, model: AppViewModel, context: AddExpenseContext, inputs: AddExpenseInputs, friend: Friend, total: Long, onDone: () -> Unit) {
+/** A 1-to-1 split is sent as a chat card, which both of you see; the share travels only when it is not half. */
+private fun saveFriend(data: AppData, model: AppViewModel, context: AddExpenseContext, inputs: AddExpenseInputs, friend: Friend, total: Long, sharesMinor: Map<String, Long>, onDone: () -> Unit) {
     val title: String = inputs.note.trim().ifBlank { DEFAULT_DIRECT_TITLE }
     val canChat: Boolean = data.friendKey(friend.id) != null
     val amountInput: String = SharedSplitMoney.format(total, context.currencyCode)
     if (!canChat) model.message = NOT_ON_SUVIDHA_MESSAGE
-    else if (model.addDirectSplit(friend.id, title, amountInput, inputs.payerId == context.ownId)) onDone()
+    else if (model.addDirectSplit(friend.id, title, amountInput, inputs.payerId == context.ownId, customShareMinor(context, inputs, friend, total, sharesMinor)) {
+            model.noteAlert("Bill split with ${friend.name}", "${minorAmountText(total, context.currencyCode)} for $title", "friends")
+        }) onDone()
     else model.message = INVALID_AMOUNT_MESSAGE
+}
+
+/** What the person who did not pay owes, or null when it is simply half. */
+private fun customShareMinor(context: AddExpenseContext, inputs: AddExpenseInputs, friend: Friend, total: Long, sharesMinor: Map<String, Long>): Long? {
+    val nonPayerId: String = if (inputs.payerId == context.ownId) friend.id else context.ownId
+    return (sharesMinor[nonPayerId] ?: 0L).takeIf { it != total / 2 }
 }

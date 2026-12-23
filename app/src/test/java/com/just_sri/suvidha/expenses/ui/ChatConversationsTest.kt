@@ -4,8 +4,6 @@ import com.just_sri.suvidha.expenses.data.DirectMessageEntity
 import com.just_sri.suvidha.expenses.data.DirectMessageKind
 import com.just_sri.suvidha.expenses.data.DirectSyncState
 import com.just_sri.suvidha.expenses.data.Friend
-import com.just_sri.suvidha.expenses.ui.components.badgeAmountText
-import com.just_sri.suvidha.expenses.ui.components.balanceChipText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -27,24 +25,6 @@ class ChatConversationsTest {
     }
 
     @Test
-    fun filterAndSearchNarrowByKindTitleAndPreview() {
-        val inputData: AppData = AppData(friends = inputFriends, directMessages = listOf(message("m1", "f1", "dinner tonight", isOutgoing = true, at = 5L)))
-        val inputConversations: List<ChatConversation> = buildConversations(inputData, emptyList(), "INR")
-        assertEquals(0, filterConversations(inputConversations, ChatFilter.UNSETTLED, "").size)
-        assertEquals(0, filterConversations(inputConversations, ChatFilter.GROUPS, "").size)
-        assertEquals(listOf("Asha"), filterConversations(inputConversations, ChatFilter.ALL, "dinner").map { it.title })
-        assertEquals(listOf("Nikhil"), filterConversations(inputConversations, ChatFilter.ALL, " nik ").map { it.title })
-    }
-
-    @Test
-    fun unsettledFilterKeepsOnlyConversationsWithOpenMoney() {
-        val inputMessages: List<DirectMessageEntity> = listOf(split("m1", "f2", "Cab", 10_000L, isPaidBySender = false, at = 1_000L))
-        val inputConversations: List<ChatConversation> = buildConversations(AppData(friends = inputFriends, directMessages = inputMessages), emptyList(), "INR")
-        val actualTitles: List<String> = filterConversations(inputConversations, ChatFilter.UNSETTLED, "").map { it.title }
-        assertEquals(listOf("Nikhil"), actualTitles)
-    }
-
-    @Test
     fun hidingAPendingSplitRequestRemovesItFromTheListAndTheApprovalCount() {
         val inputRequest: DirectMessageEntity = DirectMessageEntity(
             id = "r1", friendId = "f1", isOutgoing = false, kind = DirectMessageKind.SPLIT_REQUEST, text = "Dinner", amountMinor = 20_000L, currencyCode = "INR",
@@ -56,20 +36,6 @@ class ChatConversationsTest {
         assertEquals(0, hiddenData.approvalsWaiting(emptyList()))
         assertEquals(0, hiddenData.shownDirectEntries.size)
         assertEquals(0.0, buildConversations(shownData, emptyList(), "INR").first { it.title == "Asha" }.balance, 0.0)
-    }
-
-    @Test
-    fun balanceChipShowsSignedAmountsOrSettled() {
-        assertEquals("Settled", balanceChipText(0.0, "INR"))
-        assertEquals("+₹6", balanceChipText(6.0, "INR"))
-        assertEquals("-₹1,200", balanceChipText(-1200.0, "INR"))
-    }
-
-    @Test
-    fun badgeAmountIsShortAndUnsigned() {
-        assertEquals("Settled", badgeAmountText(0.0, "INR"))
-        assertEquals("₹24,501", badgeAmountText(24_500.75, "INR"))
-        assertEquals("₹1.14L", badgeAmountText(-113_882.50, "INR"))
     }
 
     private fun message(id: String, friendId: String, text: String, isOutgoing: Boolean, at: Long): DirectMessageEntity =

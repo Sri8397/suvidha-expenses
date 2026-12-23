@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.File
 import kotlinx.coroutines.flow.Flow
 
-private const val EXPENSE_DATABASE_VERSION = 8
+private const val EXPENSE_DATABASE_VERSION = 9
 private const val EXPENSE_DATABASE_NAME = "suvidha-expenses.db"
 
 @Entity(tableName = "expenses")
@@ -88,7 +88,6 @@ interface FriendDao {
 interface SplitTransactionDao {
     @Query("SELECT * FROM split_transactions ORDER BY date DESC") fun observeAll(): Flow<List<SplitTransaction>>
     @Query("SELECT * FROM split_transactions ORDER BY date DESC") suspend fun getAll(): List<SplitTransaction>
-    @Query("SELECT * FROM split_transactions WHERE friendId = :friendId ORDER BY date DESC") fun observeByFriend(friendId: String): Flow<List<SplitTransaction>>
     @Query("SELECT * FROM split_transactions WHERE id = :id LIMIT 1") suspend fun findById(id: String): SplitTransaction?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(transactions: List<SplitTransaction>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(transaction: SplitTransaction)
@@ -248,11 +247,13 @@ data class DirectMessageEntity(
     @ColumnInfo(defaultValue = "'new'") val action: String = DirectMessageAction.NEW,
     /** For an edit or delete: the rumor ID of the ORIGINAL entry (never an earlier edit), so a lost edit cannot orphan a later one. */
     val referenceRumorId: String? = null,
+    /** What the non-payer owes when the split is not half; null means half. */
+    val shareMinor: Long? = null,
 ) {
     val isChange: Boolean get() = action != DirectMessageAction.NEW
     val isSplit: Boolean get() = kind == DirectMessageKind.SPLIT
     val isPaidBySelf: Boolean get() = isOutgoing == isPaidBySender
-    val nonPayerShareMinor: Long get() = amountMinor / 2
+    val nonPayerShareMinor: Long get() = shareMinor ?: (amountMinor / 2)
 }
 
 @Dao
@@ -393,9 +394,6 @@ interface SharedLedgerEventDao {
     @Query("SELECT * FROM shared_ledger_events WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): SharedLedgerEventRecord?
 
-    @Query("UPDATE shared_ledger_events SET transportEventJson = :eventJson, syncState = 'pending' WHERE id = :id")
-    suspend fun setTransportEvent(id: String, eventJson: String)
-
     @Query("UPDATE shared_ledger_events SET syncState = 'published' WHERE id = :id AND syncState = 'pending'")
     suspend fun markPublished(id: String)
 
@@ -514,6 +512,12 @@ internal val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
+internal val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `direct_messages` ADD COLUMN `shareMinor` INTEGER")
+    }
+}
+
 internal val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `direct_messages` (`id` TEXT NOT NULL, `friendId` TEXT NOT NULL, `isOutgoing` INTEGER NOT NULL, `kind` TEXT NOT NULL, `text` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `currencyCode` TEXT NOT NULL, `isPaidBySender` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, `syncState` TEXT NOT NULL, `wrapEventJson` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`friendId`) REFERENCES `friends`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
@@ -576,7 +580,7 @@ abstract class ExpenseDatabase : RoomDatabase() {
                 ExpenseDatabase::class.java,
                 EXPENSE_DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
 
             return try {

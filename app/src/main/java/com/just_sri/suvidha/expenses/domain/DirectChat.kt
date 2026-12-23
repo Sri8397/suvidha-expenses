@@ -24,9 +24,11 @@ internal sealed interface DirectChatPayload {
         val isPaidBySender: Boolean,
         /** True for a split the receiver must approve before it counts; false for the older kind that counts at once. */
         val needsApproval: Boolean = false,
+        /** What the non-payer owes when it is not half; null means half. */
+        val shareMinor: Long? = null,
     ) : DirectChatPayload {
-        /** The non-payer owes half, rounded down, so both devices compute the same share. */
-        val nonPayerShareMinor: Long get() = amountMinor / 2
+        /** The sent share, or half rounded down, so both devices compute the same one. */
+        val nonPayerShareMinor: Long get() = shareMinor ?: (amountMinor / 2)
     }
 }
 
@@ -39,6 +41,8 @@ internal object DirectChatWire {
     const val SPLIT_TYPE: String = "split"
     /** A split that waits for approval has its own tag type, so older versions read it as plain text instead of counting it. */
     const val ASK_TYPE: String = "ask"
+    /** A split with its own share. Older versions read it as plain text instead of counting half. Always waits for approval. */
+    const val SHARE_TYPE: String = "portion"
     const val RECEIPT_TYPE: String = "receipt"
     /** Receipts travel as their own rumor kind, not kind-14 chat, so older app versions ignore them instead of showing them as text. */
     const val RECEIPT_KIND: Int = 1414
@@ -56,6 +60,7 @@ internal object DirectChatWire {
     const val MAX_TITLE_LENGTH: Int = 100
     const val MAX_AMOUNT_MINOR: Long = 9_999_999_999L
     private const val SPLIT_TAG_SIZE: Int = 6
+    private const val SHARE_TAG_SIZE: Int = 7
     private const val SETTLE_TAG_SIZE: Int = 5
     private const val PAID_BY_SENDER: String = "1"
     private const val PAID_BY_RECEIVER: String = "0"
@@ -89,7 +94,7 @@ internal object DirectChatWire {
     }
 
     fun decode(content: String, tags: Array<Array<String>>): DirectChatPayload? {
-        val tag: Array<String>? = tags.firstOrNull { it.size >= 2 && it[0] == TAG_NAME && it[1] in setOf(SPLIT_TYPE, ASK_TYPE, SETTLE_TYPE) }
+        val tag: Array<String>? = tags.firstOrNull { it.size >= 2 && it[0] == TAG_NAME && it[1] in setOf(SPLIT_TYPE, ASK_TYPE, SHARE_TYPE, SETTLE_TYPE) }
         return when {
             tag == null -> decodeMessage(content)
             tag[1] == SETTLE_TYPE -> decodeSettlement(tag)
@@ -113,10 +118,12 @@ internal object DirectChatWire {
         return if (level in RECEIPT_LEVELS && rumorIds.isNotEmpty()) DirectChatPayload.Receipt(level, rumorIds) else null
     }
 
-    private fun splitTag(split: DirectChatPayload.Split): Array<String> = arrayOf(
-        TAG_NAME, if (split.needsApproval) ASK_TYPE else SPLIT_TYPE, split.title, split.amountMinor.toString(), split.currencyCode,
-        if (split.isPaidBySender) PAID_BY_SENDER else PAID_BY_RECEIVER,
-    )
+    private fun splitTag(split: DirectChatPayload.Split): Array<String> {
+        val type: String = if (split.shareMinor != null) SHARE_TYPE else if (split.needsApproval) ASK_TYPE else SPLIT_TYPE
+        val flag: String = if (split.isPaidBySender) PAID_BY_SENDER else PAID_BY_RECEIVER
+        val tag: Array<String> = arrayOf(TAG_NAME, type, split.title, split.amountMinor.toString(), split.currencyCode, flag)
+        return split.shareMinor?.let { tag + it.toString() } ?: tag
+    }
 
     private fun decodeMessage(content: String): DirectChatPayload? =
         if (isValidMessage(content)) DirectChatPayload.Message(content.trim()) else null
@@ -130,11 +137,13 @@ internal object DirectChatWire {
     }
 
     private fun decodeSplit(tag: Array<String>): DirectChatPayload? {
-        if (tag.size != SPLIT_TAG_SIZE) return null
+        val hasShare: Boolean = tag[1] == SHARE_TYPE
+        if (tag.size != if (hasShare) SHARE_TAG_SIZE else SPLIT_TAG_SIZE) return null
         val title: String = tag[2].trim()
         val amountMinor: Long = tag[3].toLongOrNull() ?: return null
         val flag: String = tag[5]
         val isValid: Boolean = isValidTitle(title) && isValidAmount(amountMinor) && isValidCurrency(tag[4]) && flag in setOf(PAID_BY_SENDER, PAID_BY_RECEIVER)
-        return if (isValid) DirectChatPayload.Split(title, amountMinor, tag[4], flag == PAID_BY_SENDER, needsApproval = tag[1] == ASK_TYPE) else null
+        val shareMinor: Long? = if (hasShare) tag[6].toLongOrNull()?.takeIf { it in 1..amountMinor } ?: return null else null
+        return if (isValid) DirectChatPayload.Split(title, amountMinor, tag[4], flag == PAID_BY_SENDER, needsApproval = tag[1] != SPLIT_TYPE, shareMinor = shareMinor) else null
     }
 }

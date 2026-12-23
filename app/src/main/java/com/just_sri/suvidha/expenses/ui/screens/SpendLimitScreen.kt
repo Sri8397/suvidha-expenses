@@ -4,12 +4,7 @@ import com.just_sri.suvidha.expenses.ui.components.HelpText
 import kotlin.math.roundToInt
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Slider
-import com.just_sri.suvidha.expenses.ui.theme.LocalSuvidhaColors
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -19,14 +14,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.just_sri.suvidha.expenses.domain.SpendLimitConfig
@@ -44,16 +36,15 @@ import com.just_sri.suvidha.expenses.ui.components.SectionHeading
 import com.just_sri.suvidha.expenses.ui.components.SuvidhaTheme
 import com.just_sri.suvidha.expenses.ui.components.Ui
 import com.just_sri.suvidha.expenses.ui.theme.BorderLight
-import com.just_sri.suvidha.expenses.ui.theme.CardSurface
 import com.just_sri.suvidha.expenses.ui.theme.Green
 import com.just_sri.suvidha.expenses.ui.theme.Ink
 import com.just_sri.suvidha.expenses.ui.theme.Muted
 import com.just_sri.suvidha.expenses.ui.theme.money
+import com.just_sri.suvidha.expenses.ui.components.Segments
+import com.just_sri.suvidha.expenses.ui.components.SharedFilterChip
+import com.just_sri.suvidha.expenses.ui.components.AppSwitch
+import com.just_sri.suvidha.expenses.ui.components.Panel
 
-private val CARD_RADIUS: Dp = 16.dp
-private val SEGMENT_RADIUS: Dp = 14.dp
-private val SEGMENT_INNER_RADIUS: Dp = 10.dp
-private val PILL_RADIUS: Dp = 999.dp
 private const val ENABLED_ALPHA: Float = 1f
 private const val DISABLED_ALPHA: Float = 0.4f
 
@@ -106,19 +97,19 @@ internal fun SpendLimitContent(
             item {
                 Column(Modifier.alpha(limitAlpha(isEnabled)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeading("Limit period")
-                    PeriodSelector(draft.config.period, isEnabled) { onDraftChange(draft.selectPeriod(it)) }
+                    Segments(SpendPeriod.entries.map { it.label }, draft.config.period.label, { label: String -> onDraftChange(draft.selectPeriod(SpendPeriod.entries.first { it.label == label })) }, enabled = isEnabled)
                     AmountCard(draft.amountText, currencySymbol, draft.config.period.hint, isEnabled) { onDraftChange(draft.withAmountText(it)) }
                 }
             }
             item {
                 Column(Modifier.alpha(limitAlpha(isEnabled)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionHeading("Quick presets")
+                    SectionHeading("Suggested amounts")
                     PresetPills(draft, currencySymbol, isEnabled) { onDraftChange(draft.withAmountText(it.toAmountText())) }
                 }
             }
             item {
                 Column(Modifier.alpha(limitAlpha(isEnabled)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionHeading("Alert notifications")
+                    SectionHeading("Alerts")
                     WarnThresholdCard(
                         isWarnEnabled = draft.config.isWarnThresholdEnabled,
                         percent = draft.config.warnThresholdPercent,
@@ -140,12 +131,7 @@ private fun limitAlpha(isEnabled: Boolean): Float = if (isEnabled) ENABLED_ALPHA
 
 @Composable
 private fun LimitCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CARD_RADIUS),
-        color = CardSurface,
-        border = BorderStroke(1.dp, BorderLight)
-    ) {
+    Panel(modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
@@ -158,41 +144,8 @@ private fun MasterSwitchCard(isEnabled: Boolean, onChange: (Boolean) -> Unit) {
                 Text("Enable spending limit", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 HelpText("Track spending against a target")
             }
-            Switch(checked = isEnabled, onCheckedChange = onChange, colors = limitSwitchColors())
+            AppSwitch(isEnabled, onChange)
         }
-    }
-}
-
-@Composable
-private fun PeriodSelector(selected: SpendPeriod, isEnabled: Boolean, onSelect: (SpendPeriod) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().background(Ui.Neutral, RoundedCornerShape(SEGMENT_RADIUS)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        SpendPeriod.entries.forEach { period: SpendPeriod ->
-            PeriodSegment(period.label, period == selected, isEnabled) { onSelect(period) }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.PeriodSegment(label: String, isSelected: Boolean, isEnabled: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        enabled = isEnabled,
-        modifier = Modifier.weight(1f),
-        shape = RoundedCornerShape(SEGMENT_INNER_RADIUS),
-        color = if (isSelected) CardSurface else Color.Transparent,
-        shadowElevation = if (isSelected) 1.dp else 0.dp
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
-            color = if (isSelected) Ink else Muted,
-            fontSize = 14.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-            textAlign = TextAlign.Center
-        )
     }
 }
 
@@ -223,27 +176,8 @@ private fun PresetPills(draft: SpendLimitDraft, currencySymbol: String, isEnable
     val selectedAmount: Double? = draft.parsedAmount()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         draft.config.period.presets.forEach { preset: Double ->
-            PresetPill(formatAmount(currencySymbol, preset), preset == selectedAmount, isEnabled) { onSelect(preset) }
+            SharedFilterChip(formatAmount(currencySymbol, preset), preset == selectedAmount, isEnabled) { onSelect(preset) }
         }
-    }
-}
-
-@Composable
-private fun PresetPill(label: String, isSelected: Boolean, isEnabled: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        enabled = isEnabled,
-        shape = RoundedCornerShape(PILL_RADIUS),
-        color = if (isSelected) Ui.Mint else CardSurface,
-        border = BorderStroke(1.dp, if (isSelected) Green else BorderLight)
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            color = if (isSelected) Green else Ink,
-            fontSize = 13.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-        )
     }
 }
 
@@ -264,7 +198,7 @@ private fun WarnThresholdCard(
                     Text("Warn at $percent% of limit", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     HelpText("Alert before you pass the limit")
                 }
-                Switch(checked = isWarnEnabled, onCheckedChange = onChange, enabled = isEnabled, colors = limitSwitchColors())
+                AppSwitch(isWarnEnabled, onChange, isEnabled)
             }
             if (isWarnEnabled) {
                 Slider(
@@ -295,16 +229,6 @@ private fun snapToStep(value: Float): Int {
 /** Slider steps are the gaps between positions, not the positions themselves. */
 private fun warnThresholdSteps(): Int =
     (SpendLimitConfig.MAX_WARN_THRESHOLD_PERCENT - SpendLimitConfig.MIN_WARN_THRESHOLD_PERCENT) / SpendLimitConfig.WARN_THRESHOLD_STEP_PERCENT - 1
-
-@Composable
-private fun limitSwitchColors(): SwitchColors = SwitchDefaults.colors(
-    checkedThumbColor = LocalSuvidhaColors.current.onGreen,
-    checkedTrackColor = Green,
-    uncheckedThumbColor = CardSurface,
-    uncheckedTrackColor = BorderLight,
-    uncheckedBorderColor = Color.Transparent,
-    checkedBorderColor = Color.Transparent
-)
 
 @Preview(showBackground = true, widthDp = 411)
 @Composable

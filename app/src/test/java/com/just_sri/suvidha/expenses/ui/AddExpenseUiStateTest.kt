@@ -46,7 +46,7 @@ class AddExpenseUiStateTest {
     @Test
     fun noAmountCannotBeSaved() {
         val actualState: AddExpenseUiState = buildAddExpenseUiState(friendContext, inputs(amount = ""))
-        assertEquals("Enter an amount", actualState.summaryText)
+        assertEquals("Enter a total bill to preview shares.", actualState.summaryText)
         assertFalse(actualState.canSave)
     }
 
@@ -66,18 +66,19 @@ class AddExpenseUiStateTest {
     }
 
     @Test
-    fun friendSheetOnlyAsksWhoPaid() {
+    fun friendSheetOffersEveryModeForBothPeople() {
         val actualState: AddExpenseUiState = buildAddExpenseUiState(friendContext, inputs())
         assertEquals(listOf("You", "Aman"), actualState.payerChips.map { it.label })
-        assertTrue(actualState.modeChips.isEmpty())
-        assertTrue(actualState.members.isEmpty())
+        assertEquals(listOf("Equal", "Full amount", "Exact ₹", "Shares"), actualState.modeChips.map { it.label })
+        assertEquals(listOf("You", "Aman"), actualState.members.map { it.name })
+        assertTrue(actualState.members.all { it.canToggle })
     }
 
     @Test
     fun groupSheetOffersFourModesAndListsEveryoneForExact() {
         val equalState: AddExpenseUiState = buildAddExpenseUiState(groupContext, inputs())
         val exactState: AddExpenseUiState = buildAddExpenseUiState(groupContext, inputs(mode = SplitMode.EXACT))
-        assertEquals(listOf("Full amount", "Equal", "Exact ₹", "Shares"), equalState.modeChips.map { it.label })
+        assertEquals(listOf("Equal", "Full amount", "Exact ₹", "Shares"), equalState.modeChips.map { it.label })
         assertEquals(listOf("You", "Aman", "Riya"), exactState.members.map { it.name })
         assertEquals("₹", exactState.members.first().entryPrefix)
     }
@@ -112,7 +113,6 @@ class AddExpenseUiStateTest {
     @Test
     fun personalExpenseUsesSpendCategoriesAndFallsBackToTheFirst() {
         val actualState: AddExpenseUiState = buildAddExpenseUiState(personalContext, inputs(category = "Gone"))
-        assertEquals("Adds ₹500 to your spending", actualState.summaryText)
         assertEquals(listOf("Food", "Travel"), actualState.categoryChips.map { it.label })
         assertEquals(listOf(true, false), actualState.categoryChips.map { it.isSelected })
         assertTrue(actualState.modeChips.isEmpty())
@@ -121,8 +121,7 @@ class AddExpenseUiStateTest {
     @Test
     fun personalIncomeSwitchesCategoriesAndHeading() {
         val actualState: AddExpenseUiState = buildAddExpenseUiState(personalContext, inputs(isEarn = true))
-        assertEquals("Add income", actualState.heading)
+        assertEquals("Money earned", actualState.heading)
         assertEquals(listOf("Salary"), actualState.categoryChips.map { it.label })
-        assertEquals("Adds ₹500 to your income", actualState.summaryText)
     }
 }

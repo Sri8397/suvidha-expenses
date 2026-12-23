@@ -11,6 +11,7 @@ import com.just_sri.suvidha.expenses.data.MIGRATION_3_4
 import com.just_sri.suvidha.expenses.data.MIGRATION_5_6
 import com.just_sri.suvidha.expenses.data.MIGRATION_6_7
 import com.just_sri.suvidha.expenses.data.MIGRATION_7_8
+import com.just_sri.suvidha.expenses.data.MIGRATION_8_9
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -214,5 +215,12 @@ class ExpenseDatabaseMigrationTest {
         helper.runMigrationsAndValidate(name, 8, true, MIGRATION_7_8).use { db ->
             assertEquals(listOf(listOf("expense", "Food", "120.5", "Lunch", "30", "")), rows(db, "expenses"))
         }
+    }
+
+    @Test
+    fun migrate8To9LeavesOldSplitsAtHalf() {
+        val name = "expense-migration-8-9"
+        helper.createDatabase(name, 8).close()
+        helper.runMigrationsAndValidate(name, 9, true, MIGRATION_8_9).close()
     }
 }

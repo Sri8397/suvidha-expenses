@@ -48,6 +48,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.just_sri.suvidha.expenses.ui.components.AppSwitch
 
 private const val MIN_PASSPHRASE_LENGTH: Int = 12
 private const val NO_DESTINATION_LABEL: String = "Not set"
@@ -100,12 +101,14 @@ internal fun BackupScreen(model: AppViewModel, back: () -> Unit) {
             item { SectionHeading("Backup") }
             item { Panel {
                 LedgerRow(
+                    avatar = false,
                     title = "Last backup",
                     subtitle = model.lastBackupMillis?.let { formatBackupTime(it, model) } ?: NO_LAST_BACKUP_LABEL,
                     trailing = {},
                     divider = true
                 )
                 LedgerRow(
+                    avatar = false,
                     title = "Backup now",
                     subtitle = if (model.backupDestination == null) "Choose where to save, then back up" else "Save an encrypted copy to your storage location",
                     onClick = if (model.busy) null else backupNow,
@@ -113,16 +116,18 @@ internal fun BackupScreen(model: AppViewModel, back: () -> Unit) {
                     divider = true
                 )
                 LedgerRow(
+                    avatar = false,
                     title = "Back up automatically",
                     subtitle = when {
                         model.autoBackupEnabled -> "Saves to your storage location ${model.backupFrequency.label.lowercase()}"
                         !model.hasRecoveryPassphrase -> "Requires a passphrase. Set one below."
                         else -> "Save a backup on a schedule"
                     },
-                    trailing = { Switch(checked = model.autoBackupEnabled, onCheckedChange = toggleAutoBackup) },
+                    trailing = { AppSwitch(model.autoBackupEnabled, toggleAutoBackup) },
                     divider = true
                 )
                 if (model.autoBackupEnabled) LedgerRow(
+                    avatar = false,
                     title = "Backup frequency",
                     subtitle = "How often automatic backups run",
                     onClick = { choosingFrequency = true },
@@ -130,14 +135,16 @@ internal fun BackupScreen(model: AppViewModel, back: () -> Unit) {
                     divider = true
                 )
                 LedgerRow(
+                    avatar = false,
                     title = "Storage location",
                     subtitle = folderLabel(model.backupDestination),
                     trailing = { TextButton({ pickFolder.launch(null) }, enabled = !model.busy) { Text("Change", color = Ink, fontWeight = FontWeight.SemiBold) } }
                 )
             } }
-            item { SectionHeading("Security & Encryption") }
+            item { SectionHeading("Security") }
             item { Panel {
                 LedgerRow(
+                    avatar = false,
                     title = if (model.hasRecoveryPassphrase) "Change passphrase" else "Set passphrase",
                     subtitle = if (model.hasRecoveryPassphrase) "Saved on this device. Older backups keep their old passphrase." else "Needed before your first backup.",
                     onClick = if (model.busy) null else { { openSetPassphrase(null) } },
@@ -172,6 +179,7 @@ internal fun BackupScreen(model: AppViewModel, back: () -> Unit) {
         Panel {
             BackupFrequency.values().forEachIndexed { index, option ->
                 LedgerRow(
+                    avatar = false,
                     title = option.label,
                     onClick = { model.updateBackupFrequency(option); choosingFrequency = false },
                     trailing = { RadioButton(selected = option == model.backupFrequency, onClick = null) },

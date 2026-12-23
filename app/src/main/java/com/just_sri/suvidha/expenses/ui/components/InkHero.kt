@@ -1,5 +1,9 @@
 package com.just_sri.suvidha.expenses.ui.components
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,7 +11,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,9 +28,11 @@ import androidx.compose.ui.unit.sp
 import com.just_sri.suvidha.expenses.ui.theme.LocalSuvidhaColors
 import com.just_sri.suvidha.expenses.ui.theme.SuvidhaColors
 
-private val HERO_RADIUS: Dp = 28.dp
 private val HERO_PADDING: Dp = 20.dp
-private val HERO_AMOUNT_SIZE: TextUnit = 36.sp
+private val HERO_AMOUNT_SIZE: TextUnit = 40.sp
+private val HERO_LONG_AMOUNT_SIZE: TextUnit = 28.sp
+private const val HERO_LONG_AMOUNT: Int = 12
+private const val HERO_CHIP_FRACTION: Float = 0.16f
 private const val HERO_MUTED_FRACTION: Float = 0.35f
 
 /** What may be drawn on an ink hero. Money owed or owing is told by a word or sign here, because the style's green and red are too dark on ink. */
@@ -45,14 +50,15 @@ internal fun inkHeroColors(colors: SuvidhaColors): InkHeroColors {
 @Composable
 internal fun InkHeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(InkHeroColors) -> Unit) {
     val hero: InkHeroColors = inkHeroColors(LocalSuvidhaColors.current)
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(HERO_RADIUS), color = hero.background) {
+    Surface(modifier.fillMaxWidth(), shape = FeatureShape, color = hero.background) {
         Column(Modifier.padding(HERO_PADDING), verticalArrangement = Arrangement.spacedBy(10.dp)) { content(hero) }
     }
 }
 
 @Composable
 internal fun InkHeroAmount(text: String, color: Color, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = color, fontSize = HERO_AMOUNT_SIZE, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+    val size: TextUnit = if (text.length > HERO_LONG_AMOUNT) HERO_LONG_AMOUNT_SIZE else HERO_AMOUNT_SIZE
+    Text(text, modifier, color = color, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
         overflow = TextOverflow.Ellipsis, style = TextStyle(fontFeatureSettings = "tnum"))
 }
 
@@ -61,5 +67,14 @@ internal fun InkHeroAmount(text: String, color: Color, modifier: Modifier = Modi
 internal fun InkHeroTag(label: String) {
     val colors: SuvidhaColors = LocalSuvidhaColors.current
     Text(label, Modifier.background(colors.palette.accent.base, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
-        color = colors.palette.neutrals.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+        color = colors.palette.neutrals.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+}
+
+/** A quiet pill on a hero that names what is being looked at; with [onClick] it opens a choice. */
+@Composable
+internal fun InkHeroChip(label: String, hero: InkHeroColors, onClick: (() -> Unit)? = null) {
+    Text(label, Modifier.clip(CircleShape).background(lerp(hero.background, hero.text, HERO_CHIP_FRACTION))
+        .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick).heightIn(min = 40.dp).wrapContentHeight())
+        .padding(horizontal = 12.dp, vertical = 5.dp),
+        color = hero.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

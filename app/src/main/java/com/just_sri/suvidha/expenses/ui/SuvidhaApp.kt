@@ -1,9 +1,18 @@
 package com.just_sri.suvidha.expenses.ui
 
+import com.just_sri.suvidha.expenses.ui.screens.AddExpenseHost
+import com.just_sri.suvidha.expenses.ui.screens.alertRoute
+import com.just_sri.suvidha.expenses.ui.components.AlertBanner
+import com.just_sri.suvidha.expenses.ui.screens.NotificationsScreen
+import com.just_sri.suvidha.expenses.ui.screens.AddPeopleSheet
+import com.just_sri.suvidha.expenses.ui.components.AddActionButton
+import com.just_sri.suvidha.expenses.ui.screens.groups.GroupPage
+import androidx.compose.ui.semantics.selected
+import com.just_sri.suvidha.expenses.ui.components.ListDivider
+import com.just_sri.suvidha.expenses.ui.theme.CardSurface
+import com.just_sri.suvidha.expenses.ui.theme.Muted
 import com.just_sri.suvidha.expenses.ui.theme.Ink
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import com.just_sri.suvidha.expenses.ui.components.LocalPeerPhotos
@@ -18,7 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
@@ -53,10 +62,10 @@ import com.just_sri.suvidha.expenses.ui.components.AppToast
 import com.just_sri.suvidha.expenses.ui.screens.AddFriendScreen
 import com.just_sri.suvidha.expenses.ui.screens.ArchivedGroupsScreen
 import com.just_sri.suvidha.expenses.ui.screens.BackupScreen
-import com.just_sri.suvidha.expenses.ui.screens.chatFilterForRoute
 import com.just_sri.suvidha.expenses.ui.screens.CANDIDATE_ROUTE_ID
 import com.just_sri.suvidha.expenses.ui.screens.CategoriesScreen
-import com.just_sri.suvidha.expenses.ui.screens.MiscellaneousSection
+import com.just_sri.suvidha.expenses.ui.screens.AdvancedScreen
+import com.just_sri.suvidha.expenses.ui.screens.MonthScreen
 import com.just_sri.suvidha.expenses.ui.screens.EmiCalculatorScreen
 import com.just_sri.suvidha.expenses.ui.screens.TransactionsScreen
 import com.just_sri.suvidha.expenses.ui.screens.DirectBreakdownRoute
@@ -77,7 +86,6 @@ import com.just_sri.suvidha.expenses.ui.screens.SpendLimitScreen
 import com.just_sri.suvidha.expenses.ui.screens.ThemeSelectionScreen
 import com.just_sri.suvidha.expenses.ui.screens.TimezoneScreen
 import com.just_sri.suvidha.expenses.ui.screens.expenses.ExpenseDetailScreen
-import com.just_sri.suvidha.expenses.ui.screens.expenses.ExpensesScreen
 import com.just_sri.suvidha.expenses.ui.screens.groups.GroupScreen
 import com.just_sri.suvidha.expenses.ui.screens.groups.MembersScreen
 import com.just_sri.suvidha.expenses.ui.screens.groups.NewGroupScreen
@@ -89,6 +97,7 @@ import com.just_sri.suvidha.expenses.ui.theme.LocalZoneId
 import com.just_sri.suvidha.expenses.ui.theme.LocalSuvidhaColors
 import com.just_sri.suvidha.expenses.ui.theme.SuvidhaColors
 import kotlinx.coroutines.awaitCancellation
+import com.just_sri.suvidha.expenses.ui.components.pageEntrance
 
 @Composable
 internal fun SuvidhaApp(model: AppViewModel, initialRoute: String = "home", invite: InviteLink.Invite? = null, onInviteHandled: () -> Unit = {}) {
@@ -115,24 +124,29 @@ internal fun SuvidhaApp(model: AppViewModel, initialRoute: String = "home", invi
     LaunchedEffect(invite) {
         if (invite != null) {
             model.invitePrefill = invite
-            routes = listOf("chats/friends", "new-friend")
+            routes = listOf("chats", "new-friend")
             onInviteHandled()
         }
     }
     val route = routes.last()
-    val destinations = listOf("home", "chats", "expenses", "profile")
-    val isChatsRoute: Boolean = route.startsWith("chats/")
-    val main = route in destinations || isChatsRoute
-    val selectedTab: String = if (isChatsRoute) "chats" else route
+    val destinations = listOf("home", "chats", "profile")
+    val main: Boolean = route in destinations
     val navigate: (String) -> Unit = { target ->
         routes = when {
-            target in destinations || target == "landing" || target.startsWith("chats/") -> listOf(target)
+            target in destinations || target == "landing" -> listOf(target)
             routes.last() == "new-group" && target.startsWith("group/") -> listOf("chats", target)
             else -> routes + target
         }
     }
     val back: () -> Unit = { if (routes.last() == route) routes = if (routes.size > 1) routes.dropLast(1) else listOf("home") }
     BackHandler(enabled = routes.size > 1 || (route != "home" && route != "landing"), onBack = back)
+    var isAddingPeople: Boolean by rememberSaveable { mutableStateOf(false) }
+    val showsNavigation: Boolean = main || route == "month" || route == "notifications" || NAV_PAGE_PREFIXES.any(route::startsWith)
+    val navigationTab: String = when {
+        route in destinations -> route
+        route.startsWith("friend/") || route.startsWith("group-home/") -> "chats"
+        else -> "home"
+    }
     val snackbar = remember { SnackbarHostState() }
     val message: String? = model.message
     var isToastFailure: Boolean by remember { mutableStateOf(false) }
@@ -152,13 +166,17 @@ internal fun SuvidhaApp(model: AppViewModel, initialRoute: String = "home", invi
                 Box(if (route == "landing") Modifier.fillMaxSize() else Modifier.fillMaxSize().safeView(), contentAlignment = Alignment.TopCenter) {
                     Scaffold(Modifier.widthIn(max = 560.dp).fillMaxSize(), containerColor = Canvas,
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        bottomBar = { if (main) MainNavigation(selectedTab, navigate) },
-                        floatingActionButton = { if (main) FAB_ACTIONS[selectedTab]?.let { action: FabAction -> AddActionButton(action.label) { navigate(action.route) } } },
+                        bottomBar = { if (showsNavigation) MainNavigation(navigationTab, navigate) },
+                        floatingActionButton = {
+                            if (route == "chats") AddActionButton("Add a friend or group") { isAddingPeople = true }
+                            if (route == "home") AddActionButton("Add spending or income") { navigate("add-expense") }
+                        },
                         ) { padding ->
                         Column(Modifier.padding(padding).fillMaxSize()) {
                             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
                             Box(Modifier.weight(1f)) {
                                 key(route) {
+                                    Box(if (route == "landing") Modifier.fillMaxSize() else Modifier.fillMaxSize().pageEntrance()) {
                                     val id = route.substringAfter('/', "")
                                     val group = groups.find { it.id == id }
                                     val friend = friends.find { it.id == id }
@@ -168,20 +186,24 @@ internal fun SuvidhaApp(model: AppViewModel, initialRoute: String = "home", invi
                                             onRestore = { navigate("restore") }
                                         )
                                         route == "restore" -> RestoreFromBackupScreen(model, navigate, back)
-                                        route == "home" -> HomeScreen(data, model, navigate) { MiscellaneousSection(navigate) }
-                                        isChatsRoute || route == "chats" -> ChatsScreen(data, model, navigate, chatFilterForRoute(route))
-                                        route == "expenses" -> ExpensesScreen(data, model, navigate, back)
+                                        route == "home" -> HomeScreen(data, model, navigate)
+                                        route == "month" -> MonthScreen(data, model, navigate, back)
+                                        route == "notifications" -> NotificationsScreen(model, navigate, back)
+                                        route == "advanced" -> AdvancedScreen(model, navigate, back)
+                                        route == "chats" -> ChatsScreen(data, model, navigate)
                                         route == "transactions" -> TransactionsScreen(data, model, navigate, back)
                                         route == "emi-calculator" -> EmiCalculatorScreen(model, back)
                                         route == "search" -> SearchScreen(data, model, navigate, back)
                                         route == "archived-groups" -> ArchivedGroupsScreen(data, model, back)
-                                        route == "profile" -> ProfileScreen(model, navigate, back)
+                                        route == "profile" -> ProfileScreen(data, model, navigate, back)
                                         route == "profile-photo" -> ProfilePhotoScreen(
                                             IdentityPass(model.profileName, model.username, model.publicId, model.avatarPhoto, model.avatarThemeIndex),
                                             model::updateAvatarPhoto, model::updateAvatarTheme, back)
                                         route == "new-friend" -> AddFriendScreen(model, back)
                                         route == "new-group" -> NewGroupScreen(data, model, navigate, back)
                                         route == "add-expense" -> AddExpenseRoute(data, model, back)
+                                        route.startsWith("split-friend/") && friend != null -> AddExpenseHost(data, model, back, friend = friend)
+                                        route.startsWith("split-group/") && group != null -> AddExpenseHost(data, model, back, group = group)
                                         route == "currency" -> CurrencyScreen(model, back)
                                         route == "theme" -> ThemeSelectionScreen(model, back)
                                         route == "spend-limit" -> SpendLimitScreen(model, back)
@@ -189,12 +211,13 @@ internal fun SuvidhaApp(model: AppViewModel, initialRoute: String = "home", invi
                                         route == "categories" -> CategoriesScreen(model, back)
                                         route == "relays" -> RelaysScreen(model, back)
                                         route == "backup" -> BackupScreen(model, back)
+                                        route.startsWith("group-home/") && group != null -> GroupPage(group, data, model, navigate, back)
                                         route.startsWith("group/") && group != null -> GroupScreen(group, data, model, navigate, back)
                                         route.startsWith("members/") && group != null -> MembersScreen(group, data, model, navigate, back)
-                                        route.startsWith("direct-split-detail/") -> DirectBreakdownRoute(data, id, model, back)
+                                        route.startsWith("direct-split-detail/") -> DirectBreakdownRoute(data, id, model, navigate, back)
                                         route.startsWith("split-detail/") -> {
                                             val parts: List<String> = route.removePrefix("split-detail/").split("/")
-                                            GroupBreakdownRoute(data, parts.getOrElse(0) { "" }, parts.getOrElse(1) { "" }, model, back)
+                                            GroupBreakdownRoute(data, parts.getOrElse(0) { "" }, parts.getOrElse(1) { "" }, model, navigate, back)
                                         }
                                         route.startsWith("friend-chat/") && friend != null -> FriendChatScreen(friend, data, model, navigate, back)
                                         route.startsWith("friend/") && friend != null -> FriendScreen(friend, data, model, navigate, back)
@@ -223,60 +246,45 @@ internal fun SuvidhaApp(model: AppViewModel, initialRoute: String = "home", invi
                                         }
                                         else -> PageColumn { PageHeader("Suvidha", back); PageList { item { EmptyState("No longer available", "It may have been removed.") } } }
                                     }
+                                    }
                                 }
                             }
                         }
                     }
-                    SnackbarHost(snackbar, Modifier.padding(top = APP_TOAST_TOP_OFFSET)) { data: SnackbarData -> AppToast(data.visuals.message, isToastFailure) }
+                    if (isAddingPeople) AddPeopleSheet({ isAddingPeople = false }, navigate)
+                    // Stacked, so a refresh that brings an alert shows both cards instead of one over the other.
+                    Column(Modifier.widthIn(max = 560.dp).padding(top = APP_TOAST_TOP_OFFSET)) {
+                        if (route != "landing") AlertBanner { alert -> navigate(alertRoute(alert.destination)) }
+                        SnackbarHost(snackbar) { data: SnackbarData -> key(data) { AppToast(data.visuals.message, isToastFailure, data::dismiss) } }
+                    }
                 }
             }
         }
     }
 }
 
+private val NAV_PAGE_PREFIXES: List<String> = listOf("friend/", "group-home/", "expense/", "split-detail/", "direct-split-detail/")
 /** Bottom tabs: route to label. Routes stay stable; only the words people see changed. */
-private val MAIN_TABS: List<Pair<String, String>> = listOf("home" to "Home", "chats" to "Friends", "expenses" to "Spending", "profile" to "You")
-private val ADD_BUTTON_ICON_SIZE: Dp = 24.dp
-
-/** What the floating add button does on each tab. Home has its own Add button in the balance card. */
-private data class FabAction(val label: String, val route: String)
-
-private val FAB_ACTIONS: Map<String, FabAction> = mapOf(
-    "chats" to FabAction("Add", "new-friend"),
-    "expenses" to FabAction("Add expense", "add-expense"),
-)
-
-/** An accent pill (lime in Pop): the one main action of the tab. */
-@Composable
-private fun AddActionButton(label: String, onClick: () -> Unit) {
-    val colors: SuvidhaColors = LocalSuvidhaColors.current
-    ExtendedFloatingActionButton(
-        text = { Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) },
-        icon = { Icon(Icons.Outlined.Add, null, Modifier.size(ADD_BUTTON_ICON_SIZE)) },
-        onClick = onClick, shape = CircleShape, containerColor = colors.palette.accent.base, contentColor = colors.palette.neutrals.text,
-    )
-}
-private val NAV_PILL_HEIGHT: Dp = 48.dp
+private val MAIN_TABS: List<Pair<String, String>> = listOf("home" to "Home", "chats" to "Friends", "profile" to "You")
+private val NAV_PILL_WIDTH: Dp = 56.dp
+private val NAV_PILL_HEIGHT: Dp = 32.dp
 private val NAV_ICON_SIZE: Dp = 22.dp
-private val NAV_BAR_PADDING: Dp = 6.dp
-private const val NAV_IDLE_FRACTION: Float = 0.65f
 
-/** The Pop tab bar: one ink pill; the open tab is a light pill with its name, the others are icons with their names for screen readers. */
+/** A full-width bar: every tab keeps its name, and the open one has an accent pill behind its icon. */
 @Composable
 private fun MainNavigation(selected: String, onSelect: (String) -> Unit) {
-    val idleTint: Color = lerp(Ink, Canvas, NAV_IDLE_FRACTION)
-    Box(Modifier.fillMaxWidth().background(Canvas).padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-        Row(Modifier.background(Ink, CircleShape).padding(NAV_BAR_PADDING), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            MAIN_TABS.forEach { (route, title) ->
+    val colors: SuvidhaColors = LocalSuvidhaColors.current
+    Column(Modifier.fillMaxWidth().background(CardSurface)) {
+        ListDivider()
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            MAIN_TABS.forEach { (route: String, title: String) ->
                 val isSelected: Boolean = selected == route
-                Row(
-                    Modifier.heightIn(min = NAV_PILL_HEIGHT).clip(CircleShape).background(if (isSelected) Canvas else Color.Transparent)
-                        .clickable(onClickLabel = title) { onSelect(route) }.semantics(mergeDescendants = true) { contentDescription = title }
-                        .padding(horizontal = if (isSelected) 16.dp else 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    AppIcon(route, if (isSelected) Ink else idleTint, size = NAV_ICON_SIZE)
-                    if (isSelected) Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Column(Modifier.weight(1f).clickable(onClickLabel = title) { onSelect(route) }.semantics(mergeDescendants = true) { this.selected = isSelected },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(NAV_PILL_WIDTH, NAV_PILL_HEIGHT).clip(CircleShape).background(if (isSelected) colors.palette.accent.base else Color.Transparent), contentAlignment = Alignment.Center) {
+                        AppIcon(route, if (isSelected) colors.palette.neutrals.text else Muted, size = NAV_ICON_SIZE)
+                    }
+                    Text(title, color = if (isSelected) Ink else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -287,13 +295,13 @@ private fun MainNavigation(selected: String, onSelect: (String) -> Unit) {
 internal fun AppIcon(name: String, tint: Color = Green, size: Dp = 24.dp) {
     when (name) {
         "home" -> Icon(Icons.Outlined.Home, null, Modifier.size(size), tint)
-        "chats" -> Icon(Icons.AutoMirrored.Outlined.Chat, null, Modifier.size(size), tint)
+        "chats" -> Icon(Icons.Outlined.Group, null, Modifier.size(size), tint)
         "emi" -> Icon(Icons.Outlined.Calculate, null, Modifier.size(size), tint)
         "transactions" -> Icon(Icons.AutoMirrored.Outlined.ReceiptLong, null, Modifier.size(size), tint)
         "search" -> Icon(Icons.Outlined.Search, null, Modifier.size(size), tint)
         "profile" -> Icon(Icons.Outlined.Person, null, Modifier.size(size), tint)
         "add" -> Icon(Icons.Outlined.Add, null, Modifier.size(size), tint)
         "share" -> Icon(Icons.Outlined.Share, null, Modifier.size(size), tint)
-        else -> Icon(painterResource(if (name == "expenses") R.drawable.ic_analytics else R.drawable.ic_community), null, Modifier.size(size), tint)
+        else -> Icon(painterResource(R.drawable.ic_community), null, Modifier.size(size), tint)
     }
 }

@@ -107,9 +107,9 @@ internal fun addExpenseOutcome(context: AddExpenseContext, inputs: AddExpenseInp
 internal fun buildAddExpenseUiState(context: AddExpenseContext, inputs: AddExpenseInputs): AddExpenseUiState {
     val isSplit: Boolean = context.kind != AddExpenseKind.PERSONAL
     val outcome: SplitOutcome = addExpenseOutcome(context, inputs)
-    val summary: Pair<String, SummaryTone> = if (isSplit) splitSummary(context, inputs, outcome) else personalSummary(context, inputs)
+    val summary: Pair<String, SummaryTone> = if (isSplit) splitSummary(context, inputs, outcome) else "" to SummaryTone.NEUTRAL
     return AddExpenseUiState(
-        heading = if (isSplit) context.heading else if (inputs.isEarn) "Add income" else context.heading,
+        heading = if (isSplit) context.heading else if (inputs.isEarn) "Money earned" else context.heading,
         currencySymbol = currencySymbol(context.currencyCode),
         fractionDigits = SharedSplitMoney.digits(context.currencyCode),
         amountText = inputs.amountText,
@@ -135,8 +135,8 @@ private fun canSave(context: AddExpenseContext, inputs: AddExpenseInputs, outcom
 }
 
 private fun kindChips(inputs: AddExpenseInputs): List<ChipUiState> = listOf(
-    ChipUiState(SPEND_KIND_ID, "Spend", !inputs.isEarn),
-    ChipUiState(EARN_KIND_ID, "Earn", inputs.isEarn),
+    ChipUiState(SPEND_KIND_ID, "Spent", !inputs.isEarn),
+    ChipUiState(EARN_KIND_ID, "Earned", inputs.isEarn),
 )
 
 private fun categoryChips(context: AddExpenseContext, inputs: AddExpenseInputs): List<ChipUiState> {
@@ -147,18 +147,15 @@ private fun categoryChips(context: AddExpenseContext, inputs: AddExpenseInputs):
 private fun payerChips(context: AddExpenseContext, inputs: AddExpenseInputs): List<ChipUiState> =
     (listOf(ExpensePerson(context.ownId, YOU_LABEL)) + context.others).map { ChipUiState(it.id, it.name, it.id == inputs.payerId) }
 
-/** A 1-to-1 chat can only store an even split, so a friend gets no mode choice; groups get all four. */
 private fun modeChips(context: AddExpenseContext, inputs: AddExpenseInputs): List<ChipUiState> {
-    if (context.kind != AddExpenseKind.GROUP) return emptyList()
     val labels: List<Pair<SplitMode, String>> = listOf(
-        SplitMode.FULL to "Full amount", SplitMode.EQUAL to "Equal",
+        SplitMode.EQUAL to "Equal", SplitMode.FULL to "Full amount",
         SplitMode.EXACT to "Exact ${currencySymbol(context.currencyCode)}", SplitMode.SHARES to "Shares",
     )
     return labels.map { (mode: SplitMode, label: String) -> ChipUiState(mode.name, label, mode == inputs.mode) }
 }
 
 private fun memberRows(context: AddExpenseContext, inputs: AddExpenseInputs, outcome: SplitOutcome): List<MemberRowUiState> {
-    if (context.kind != AddExpenseKind.GROUP) return emptyList()
     val showsEntryMode: Boolean = inputs.mode == SplitMode.EXACT || inputs.mode == SplitMode.SHARES
     val people: List<ExpensePerson> = listOf(ExpensePerson(context.ownId, YOU_LABEL)) + context.others
     return people.map { person: ExpensePerson -> memberRow(context, inputs, outcome, person, showsEntryMode) }
@@ -171,7 +168,7 @@ private fun memberRow(context: AddExpenseContext, inputs: AddExpenseInputs, outc
     return MemberRowUiState(
         id = person.id,
         name = person.name,
-        canToggle = context.kind == AddExpenseKind.GROUP,
+        canToggle = true,
         isIncluded = isIncluded,
         showsEntry = showsEntryMode && isIncluded,
         entryText = inputs.entryTextById[person.id].orEmpty(),
@@ -181,17 +178,8 @@ private fun memberRow(context: AddExpenseContext, inputs: AddExpenseInputs, outc
     )
 }
 
-private fun personalSummary(context: AddExpenseContext, inputs: AddExpenseInputs): Pair<String, SummaryTone> {
-    val total: Long = addExpenseTotalMinor(context, inputs)
-    return when {
-        total <= 0L -> "Enter an amount" to SummaryTone.NEUTRAL
-        inputs.isEarn -> "Adds ${minorAmountText(total, context.currencyCode)} to your income" to SummaryTone.OWED
-        else -> "Adds ${minorAmountText(total, context.currencyCode)} to your spending" to SummaryTone.NEUTRAL
-    }
-}
-
 private fun splitSummary(context: AddExpenseContext, inputs: AddExpenseInputs, outcome: SplitOutcome): Pair<String, SummaryTone> = when (outcome) {
-    SplitOutcome.Empty -> "Enter an amount" to SummaryTone.NEUTRAL
+    SplitOutcome.Empty -> "Enter a total bill to preview shares." to SummaryTone.NEUTRAL
     is SplitOutcome.Invalid -> problemText(outcome, context.currencyCode) to SummaryTone.ERROR
     is SplitOutcome.Valid -> netSummary(context, inputs, outcome)
 }

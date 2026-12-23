@@ -37,7 +37,7 @@ private fun CurrencyPickerDialog(selected: String, onSelect: (String) -> Unit, o
         LazyColumn(Modifier.heightIn(max = CURRENCY_LIST_MAX_DP.dp)) {
             itemsIndexed(supportedCurrencies, key = { _, currency -> currency.first }) { index, (value, label) ->
                 Column {
-                    LedgerRow(label, currencyCodeFor(value), onClick = { onSelect(value) }, trailing = { RadioButton(value == selected, null) })
+                    LedgerRow(label, currencyCodeFor(value), avatar = false, onClick = { onSelect(value) }, trailing = { RadioButton(value == selected, null) })
                     if (index < supportedCurrencies.lastIndex) ListDivider()
                 }
             }
@@ -64,7 +64,7 @@ internal fun NewGroupScreen(data: AppData, model: AppViewModel, navigate: (Strin
             item { SectionHeading("Add friends", "${chosen.values.count { it }} selected") }
             item { HelpText("Selected friends get an invite.") }
             item { SearchField(search, { search = it }, "Search friends") }
-            item { TextButton({ navigate("new-friend") }) { Text("+ Add a new friend") } }
+            item { TextButton({ navigate("new-friend") }) { Text("Add a new friend") } }
             if (friends.isEmpty()) item { EmptyState("No friends to show", "Add a friend, or invite someone later.") }
             itemsIndexed(friends, key = { _, friend -> friend.id }) { _, friend ->
                 Panel { LedgerRow(friend.name, if (data.friendKey(friend.id) == null) "Add a public ID to invite this friend" else "Ready to invite",
