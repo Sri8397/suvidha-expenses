@@ -1,0 +1,78 @@
+version: "1.0"
+category: direct_chat
+
+rules:
+  send_direct_message:
+    actor: user
+    conditions:
+      - friend_exists
+      - friend_has_public_id
+      - direct_message_valid
+    actions:
+      - persist_direct_message
+
+  add_direct_split:
+    actor: user
+    conditions:
+      - friend_exists
+      - friend_has_public_id
+      - direct_split_valid
+    actions:
+      - persist_direct_split
+    message: "Split added"
+
+  request_direct_settlement:
+    actor: user
+    conditions:
+      - friend_exists
+      - friend_has_public_id
+      - direct_settlement_valid
+    actions:
+      - persist_direct_settlement
+    message: "Sent for approval"
+
+  answer_direct_settlement:
+    actor: user
+    conditions:
+      - friend_exists
+      - friend_has_public_id
+      - direct_settlement_answerable
+    actions:
+      - persist_direct_answer
+
+  retry_direct_message:
+    actor: user
+    conditions:
+      - friend_exists
+      - friend_has_public_id
+      - direct_message_failed
+    actions:
+      - requeue_direct_message
+    message: "Sending again"
+
+  mark_direct_chat_seen:
+    actor: user
+    conditions:
+      - friend_exists
+    actions:
+      - mark_direct_messages_seen
+
+  edit_direct_message:
+    actor: user
+    conditions:
+      - friend_exists
+      - friend_has_public_id
+      - direct_message_valid
+      - direct_message_editable
+    actions:
+      - persist_direct_edit
+    message: "Message edited"
+
+  delete_direct_message:
+    actor: user
+    conditions:
+      - friend_exists
+      - direct_message_deletable
+    actions:
+      - persist_direct_delete
+    message: "Message deleted"

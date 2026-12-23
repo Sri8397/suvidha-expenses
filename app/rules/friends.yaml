@@ -1,0 +1,56 @@
+version: "1.0"
+category: friends
+
+rules:
+  search_friend:
+    actor: user
+    conditions:
+      - friend_search_query_valid
+    actions:
+      - resolve_friend_identity
+
+  add_friend:
+    actor: user
+    conditions:
+      - friend_name_valid
+      - friend_identity_available
+    actions:
+      - persist_friend_with_identity
+    message: "Friend added"
+
+  rename_friend:
+    actor: user
+    conditions:
+      - friend_exists
+      - friend_name_valid
+    actions:
+      - update_friend_name
+    message: "Name updated"
+
+  remove_friend:
+    actor: user
+    conditions:
+      - friend_exists
+    confirm: "Remove friend?"
+    actions:
+      - remove_local_friend
+    message: "Friend removed"
+
+  link_group_member:
+    actor: user
+    conditions:
+      - friend_exists
+      - target_group_member_exists
+      - friend_identity_available
+    actions:
+      - persist_member_friend_link
+    message: "Friend linked"
+
+  unlink_group_member:
+    actor: user
+    conditions:
+      - member_friend_link_exists
+    confirm: "Unlink friend?"
+    actions:
+      - delete_member_friend_link
+    message: "Friend unlinked"

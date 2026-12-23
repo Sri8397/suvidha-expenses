@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#14251F</color>
+    <!-- Emerald Ledger background: the window shows it before Compose applies the chosen colour style. -->
+    <color name="canvas_light">#F5F7F5</color>
+</resources>

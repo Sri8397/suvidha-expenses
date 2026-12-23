@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Edge-to-edge system bars are drawn by enableEdgeToEdge() in MainActivity, so the theme sets no deprecated window colors. -->
+    <style name="Theme.Suvidha" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas_light</item>
+    </style>
+</resources>
